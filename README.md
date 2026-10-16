@@ -67,6 +67,7 @@ On v3.14.6, the series reproduces MonolithPy `66fb6eff` exactly, except for four
 - **Line endings:** `Programs/python.c` and three `Tools/msi/*.wxs` files keep upstream's LF. MonolithPy had changed them to CRLF without changing anything else.
 - **macOS PGO (0009):** `build.mac.sh` uses Xcode's `llvm-profdata` with its default Apple clang, so a newer one first on `PATH` (Homebrew's llvm) can't reject the profiles with "raw profile version mismatch". The same goes for clang and `llvm-profdata` from other sources.
 - **Version detection (0009):** `build.sh` and `build.mac.sh` read the Python version from `Include/patchlevel.h`. MonolithPy took it from the git branch name (`3.14`), which breaks on any other branch. `build.mac.sh` also computes it before its default target, which never had the version in it.
+- **Failed `fdopen`/`freopen` (0002):** `mp_fdopen` wrapped the NULL from a failed `fdopen` instead of returning NULL, so callers crashed on their next stdio call (numpy's `test_fromfile_failed_fdopen_closes_dup` segfaulted in `ftello`). `mp_freopen` passed its new wrapper to `freopen` instead of the caller's stream. Both now return NULL on failure, and `mp_freopen` keeps the caller's wrapper.
 - **Find-and-replace renames:** these were kept as-is, and are probably side effects of a global `cp`/`np` → `mp` replacement. 0010 renames `posix_spawnp_test_program` to `posix_spawmp_test_program` and `np_ds_req` to `mp_ds_req`.
 
 ### Moving to v3.14.8
@@ -79,6 +80,17 @@ Decisions made when moving from v3.14.6 to v3.14.8:
 - **pip 26.2.1:** upstream's new pip, with MonolithPy's one-line `pyproject_hooks` change applied again and the wheel's `RECORD` updated to match.
   - pip 26.2.1 passes `script_executable` to `InstallRequirement.install` and `install_wheel`. The wrappers in `Lib/pip.py` (0006) had fixed signatures and failed every install, so they now pass extra keyword arguments through.
 - **`_tkinter.c`:** upstream's new Tk 9 `tkPlatDecls.h` include is inside the `STATIC_BUILD` region.
+
+## Installing packages
+
+The bundled pip (`Lib/pip.py`, 0006) still uses MonolithPy's services:
+
+- Its default index is MonolithPy's mirror, `https://pip-mpy.ohrtech.net/main/`. It serves prebuilt static wheels, for example numpy 2.5.3 with OpenBLAS, from a Backblaze bucket.
+- Per-package build recipes come from the `master` branch of `Nuitka/MonolithPy-packages`, which isn't pinned.
+
+A package with a C extension and no recipe is built from source, and its extension is linked in (tested with markupsafe). A Rust extension without a recipe isn't supported. hypothesis 6.170 builds a dylib, and the relink that includes it fails its startup check, so the interpreter is kept as it was but the package is left without its native module.
+
+numpy 2.5.3 from the mirror passes its own test suite apart from tests that compile extensions with meson, that read a compiled module's `__file__`, or that run `numpy-config` from `PATH`.
 
 ## Licenses
 

@@ -28,7 +28,7 @@ MonolithPy commits:
   5b721548b2 Add some missing headers for the wide char case.
 ---
  Embedded/.gitignore                         |    7 +
- Embedded/mp_embed.c                         | 3802 +++++++++++++++++++
+ Embedded/mp_embed.c                         | 3813 +++++++++++++++++++
  Embedded/mp_embed.cpp                       |  142 +
  Include/internal/pycore_fileutils_windows.h |   28 +-
  Include/mp_embed.h                          | 2014 ++++++++++
@@ -39,7 +39,7 @@ MonolithPy commits:
  tests/mp_embed/test_mp_embed.c              |  562 +++
  tests/mp_embed/test_mp_embed.cpp            |  363 ++
  tests/mp_embed/wsl_run.sh                   |   68 +
- 12 files changed, 7861 insertions(+), 22 deletions(-)
+ 12 files changed, 7872 insertions(+), 22 deletions(-)
  create mode 100644 Embedded/.gitignore
  create mode 100644 Embedded/mp_embed.c
  create mode 100644 Embedded/mp_embed.cpp
@@ -67,10 +67,10 @@ index 0000000..7b628ff
 \ No newline at end of file
 diff --git a/Embedded/mp_embed.c b/Embedded/mp_embed.c
 new file mode 100644
-index 0000000..1a8af72
+index 0000000..6a9fc9f
 --- /dev/null
 +++ b/Embedded/mp_embed.c
-@@ -0,0 +1,3802 @@
+@@ -0,0 +1,3813 @@
 +#define MONOLITHPY_EMBED_BUILD
 +#define _FILE_OFFSET_BITS 64
 +#include "mp_embed.h"
@@ -1398,16 +1398,23 @@ index 0000000..1a8af72
 +
 +MP_DECL(EFILE*) mp_freopen(const char *filename, const char *mode, void *e) {
 +  if (MP_FOREIGN_PTR) {
-+    EFILE* e = (EFILE*)calloc(1, sizeof *e);
-+    e->handle_type = EHANDLE_NATIVE;
-+    e->f = freopen(filename, mode, (FILE*)e);
-+    return e;
++    FILE* f = freopen(filename, mode, (FILE*)e);
++    if (f == NULL)
++      return NULL;
++
++    EFILE* ne = (EFILE*)calloc(1, sizeof *ne);
++    ne->handle_type = EHANDLE_NATIVE;
++    ne->f = f;
++    return ne;
 +  }
 +  if (((EFILE*)e)->handle_type == EHANDLE_NATIVE) {
-+    EFILE* e = (EFILE*)calloc(1, sizeof *e);
-+    e->handle_type = EHANDLE_NATIVE;
-+    e->f = freopen(filename, mode, ((EFILE*)e)->f);
-+    return e;
++    // freopen reuses the stream, so the wrapper stays the caller's.
++    FILE* f = freopen(filename, mode, ((EFILE*)e)->f);
++    if (f == NULL)
++      return NULL;
++
++    ((EFILE*)e)->f = f;
++    return (EFILE*)e;
 +  }
 +
 +  return NULL;
@@ -2115,9 +2122,13 @@ index 0000000..1a8af72
 +  }
 +
 +  // If this is not a virtual fd, fallback.
++  FILE* f = fdopen(fd, mode);
++  if (f == NULL)
++    return NULL;
++
 +  EFILE* e = (EFILE*)calloc(1, sizeof *e);
 +  e->handle_type = EHANDLE_NATIVE;
-+  e->f = fdopen(fd, mode);
++  e->f = f;
 +  return e;
 +}
 +
