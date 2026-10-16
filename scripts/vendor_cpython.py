@@ -55,6 +55,9 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 PATCHES_DIR = REPO_ROOT / "tools" / "vendoring" / "patches" / "cpython"
 UPSTREAM_FILE = REPO_ROOT / "tools" / "vendoring" / "cpython-upstream.txt"
 WORK_DIR = REPO_ROOT / "build" / "cpython"
+# Where build.sh and build.mac.sh install the dependencies: beside the
+# checkout, since CPython's build deletes static libraries inside it.
+DEPS_DIR = WORK_DIR.parent / "MonolithPy-Deps"
 STAMP_FILE = REPO_ROOT / "build" / "cpython.stamp.json"
 
 # Removed in ``base``: nothing in the build reads them, and deleting them in a
@@ -354,6 +357,10 @@ def build(extra: list[str], *, force: bool = False) -> int:
     # make ``make`` skip steps and run a stale interpreter. ``sync`` refuses
     # anything unexported, so only what git ignores is left to remove.
     _git("clean", "--quiet", "-d", "--force", "-X", cwd=WORK_DIR)
+    # They rebuild every dependency anyway, and fail on what the last run
+    # installed (``ln -s`` onto an existing link).
+    if DEPS_DIR.exists():
+        _remove_tree(DEPS_DIR)
     command = build_command(extra)
     print(f"$ {' '.join(command)}  (in {WORK_DIR.relative_to(REPO_ROOT)})", flush=True)
     return subprocess.run(
