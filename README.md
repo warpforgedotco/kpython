@@ -1,0 +1,82 @@
+# kpython
+
+A fully statically linked CPython, kept as a series of patches on top of
+CPython's latest 3.14 release instead of as a fork branch. The patches started
+as [MonolithPy](https://github.com/Nuitka/MonolithPy), split by topic.
+
+This repository holds only:
+
+- `tools/vendoring/cpython-upstream.txt`: the CPython release tag the patches apply to.
+- `tools/vendoring/patches/cpython/*.patch`: the patches, applied in name order.
+- `scripts/vendor_cpython.py`: builds the patched tree into `build/cpython`, which is never committed.
+- `scripts/import_monolith.py`: started the series from MonolithPy. It isn't needed to maintain the series.
+
+## Working on the patches
+
+```console
+uv run scripts/vendor_cpython.py sync     # move to the latest 3.14 release
+uv run scripts/vendor_cpython.py check    # the patches apply to the pin, byte for byte as exported
+uv run scripts/vendor_cpython.py export   # write build/cpython's commits back as patches
+uv run scripts/vendor_cpython.py build    # sync the pin, then run the tree's build script
+```
+
+`build/cpython` is a git checkout with three branches:
+
+- `upstream`: the CPython release.
+- `base`: `upstream` with `Doc/`, `.github/`, `.azure-pipelines/` and `.devcontainer/` removed. Nothing in the build reads them, and deleting them in a patch would store every deleted line.
+- `kpython`: `base` plus one commit per patch.
+
+To change a patch, commit on `kpython` (`git rebase -i base` to amend one),
+then run `export` and commit the patches.
+
+When a new 3.14 release comes out, `sync` fetches it along with the release the patches were exported against, and applies each patch with `git am --3way`. A patch whose context only moved merges by itself. When one really conflicts, `sync` stops in `build/cpython`:
+
+1. Resolve the conflict and `git add` the files.
+2. Run `git am --continue`.
+3. Apply the remaining patches with `git am --3way --keep-cr ../../tools/vendoring/patches/cpython/00NN-*.patch`.
+4. Run `export`, which also moves the pin.
+
+CI runs `check` on every change. Every day it also tries `sync` against the latest release, and opens an issue when that fails.
+
+`build` runs `build.mac.sh`, `build.sh` or `build.bat` from the patched tree. Those are MonolithPy's scripts. They download and statically build the dependencies, and install into `~/Library/MonolithPy<version>-<arch>` or `/opt/monolithpy<version>` unless given a target directory after `--`.
+
+## The patches
+
+| Patch | What it does |
+| --- | --- |
+| 0001 PathCch | A private PathCch implementation, so Windows 7 can load the interpreter. |
+| 0002 Embedded VFS | `mp_embed`: data such as CA certificates linked into the binary and served from a virtual filesystem. Also adds `zipfile.ZipFile.read_batch`. |
+| 0003 Static extensions | Every extension module is linked in and registered through `staticinit.h`, with dynamic loading turned off. The ABI tag becomes `mp`/`monolithpy`, `sys.implementation.name` becomes `monolithpy`, and thin LTO is used. |
+| 0004 Frozen modules | Only importlib and `io` stay frozen, so the working directory can't shadow them at startup. |
+| 0005 Relocatable sysconfig | Prefixes are rewritten to where the interpreter runs, and the user site is ignored. |
+| 0006 Relink on install | `Lib/__mp__`, `pyobjtools` and `rebuildpython.py`: installing a package with C extensions builds it statically, renames its symbols and relinks the interpreter. |
+| 0007 ensurepip | Bundles setuptools, wheel, packaging and pyproject_hooks, and a pip whose vendored `pyproject_hooks` puts `backend-path` on `sys.path`. |
+| 0008 Windows build | PCbuild builds statically. The dependencies come from `Nuitka/MonolithPy-source-deps` and `-bin-deps`. |
+| 0009 Unix build | `build.sh` and `build.mac.sh`. |
+| 0010 Tests | Adapts the test suite to a single binary that can't start a plain CPython. |
+| 0011 Branding | MonolithPy's README, icons and NuGet packaging. It's kept last, so rebranding means replacing one patch. |
+
+Patches are split by file, not by hunk. A file that serves several topics belongs to the one it serves most, and that patch's message says what else the file carries. Only the whole series is meant to build; a prefix of it may not.
+
+### Differences from MonolithPy
+
+On v3.14.6, the series reproduces MonolithPy `66fb6eff` exactly, except for four things:
+
+- **Pruned paths:** the paths `base` removes (see above).
+- **MonolithPy's own CI:** its `.github/` workflows are left out.
+- **Line endings:** `Programs/python.c` and three `Tools/msi/*.wxs` files keep upstream's LF. MonolithPy had changed them to CRLF without changing anything else.
+- **Find-and-replace renames:** these were kept as-is, and are probably side effects of a global `cp`/`np` → `mp` replacement. 0010 renames `posix_spawnp_test_program` to `posix_spawmp_test_program` and `np_ds_req` to `mp_ds_req`.
+
+### Moving to v3.14.8
+
+Decisions made when moving from v3.14.6 to v3.14.8:
+
+- **Tcl/Tk 8.6.15 and OpenSSL 3.5.7 on Windows:** upstream moved to Tcl/Tk 9.0.4 and OpenSSL 3.5.9. `Nuitka/MonolithPy-*-deps` has no static builds of those yet.
+  - `PCbuild/tcltk.props` and `PCbuild/python.props` had merged to upstream's versions without a conflict, so they were set back by hand.
+  - Upstream's other Windows changes were kept: the v145 toolset, the ARM64 compiler workaround and the clang `COMPILER` string.
+- **pip 26.2.1:** upstream's new pip, with MonolithPy's one-line `pyproject_hooks` change applied again and the wheel's `RECORD` updated to match.
+- **`_tkinter.c`:** upstream's new Tk 9 `tkPlatDecls.h` include is inside the `STATIC_BUILD` region.
+
+## Licenses
+
+CPython is under the PSF License. `Lib/__mp__/tools/pyobjtools` is under MPL-2.0 (its `LICENSE` is in patch 0006). The patches keep their MonolithPy authors.

@@ -1,0 +1,2 @@
+# Patches are applied byte for byte, CRLF hunks included.
+*.patch -text

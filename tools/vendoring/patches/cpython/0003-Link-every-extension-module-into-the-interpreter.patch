@@ -1,0 +1,2078 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Maxwell Dreytser <admin@mdtech.us>
+Date: Sun, 19 Jul 2026 23:56:24 -0400
+Subject: [PATCH] Link every extension module into the interpreter
+
+Extension modules are static archives (.a, .lib) registered at
+startup through the generated staticinit.h, and dynamic loading is
+off. Modules/Setup* build the standard library's extensions in,
+makesetup accepts definitions with spaces, and configure and the
+Makefile follow, using thin LTO objects. The extension ABI tag becomes
+"mp"/"monolithpy" so CPython's own wheels are not mistaken for
+compatible ones. sys.implementation.name becomes "monolithpy", and
+the prefixes in sys all report sys.prefix. ctypes.pythonapi is None.
+BuiltinImporter gains iter_modules() so pkgutil lists built-ins.
+Symbols that collide once everything shares one link are renamed.
+
+Split from MonolithPy 66fb6effd653 (https://github.com/Nuitka/MonolithPy.git).
+
+MonolithPy commits:
+  99b95d6435 Set up static python build.
+  3629477b6c All Python 3.11 Based Changes
+  39ae264471 Implement new package-wide symbol analysis and renaming.
+  ef933f04fd Complete rename. Fix all package support on macos.
+  87adc02858 Fix linux build.
+  3f7769a369 Fix portability of build
+  d549e4a16f Try to fix a pybind11 embed issue.
+  03421a98a5 Finishing MonolithPy to Python 3.14 port.
+  0cd5a28f12 Fix MonolithPy 3.14 full build: modules, HACL, ensurepip, deployment target.
+  ea7303fb0f Add _sqlite3 to Linux Modules/Setup to match build.sh's sqlite dep build.
+  3fbd5150d7 Install __mp__/tools/pyobjtools alongside __mp__ and __mp__/tools.
+  6ba3cea2ea Freeze io module to prevent stdlib shadow from cwd subdirs.
+  960bf92678 HACL: Adopt upstream's MODULE_BUILDTYPE gate for static linking.
+---
+ Include/Python.h                   |  12 +-
+ Include/exports.h                  |   6 +-
+ Include/internal/pycore_importdl.h |   8 +-
+ Include/staticinit.h               |  72 +++++++
+ Lib/ctypes/__init__.py             |  18 +-
+ Lib/importlib/_bootstrap.py        |   7 +
+ Makefile.pre.in                    | 159 ++++----------
+ Modules/Setup                      | 206 +++++++++---------
+ Modules/Setup.macos                | 315 +++++++++++++++++++++++++++
+ Modules/Setup.stdlib.in            | 194 +----------------
+ Modules/_decimal/_decimal.c        |  10 +-
+ Modules/_tkinter.c                 |   4 +
+ Modules/makesetup                  |   2 +-
+ Modules/overlapped.c               |   3 +
+ Modules/tkappinit.c                |   6 +-
+ PC/dl_nt.c                         |  36 ----
+ PC/pyconfig.h                      |   2 +-
+ Programs/python.c                  |   7 +
+ Python/dynload_win.c               | 329 -----------------------------
+ Python/import.c                    |  18 ++
+ Python/sysmodule.c                 |  15 +-
+ configure                          |  10 +-
+ configure.ac                       |  10 +-
+ 23 files changed, 631 insertions(+), 818 deletions(-)
+ create mode 100644 Include/staticinit.h
+ create mode 100644 Modules/Setup.macos
+ delete mode 100644 PC/dl_nt.c
+ delete mode 100644 Python/dynload_win.c
+
+diff --git a/Include/Python.h b/Include/Python.h
+index db8165e..d7aebfe 100644
+--- a/Include/Python.h
++++ b/Include/Python.h
+@@ -5,15 +5,19 @@
+ #ifndef Py_PYTHON_H
+ #define Py_PYTHON_H
+ 
+-// Since this is a "meta-include" file, "#ifdef __cplusplus / extern "C" {"
+-// is not needed.
++#include "mp_embed.h"
+ 
++// This seems to be needed for better stability on windows when embedding.
++#define PYBIND11_SIMPLE_GIL_MANAGEMENT
++
++// Since this is a "meta-include" file, no #ifdef __cplusplus / extern "C" {
+ 
+ // Include Python header files
+ #include "patchlevel.h"
+ #include "pyconfig.h"
+ #include "pymacconfig.h"
+ 
++#undef HAVE_DYNAMIC_LOADING
+ 
+ // Include standard header files
+ // When changing these files, remember to update Doc/extending/extending.rst.
+@@ -68,6 +72,8 @@
+ #pragma warning(disable: 5274)
+ #endif
+ 
++#define FFI_STATIC_BUILD
++
+ // Include Python header files
+ #include "pyport.h"
+ #include "pymacro.h"
+@@ -152,4 +158,6 @@
+ #pragma warning(pop)
+ #endif
+ 
++#include "staticinit.h"
++
+ #endif /* !Py_PYTHON_H */
+diff --git a/Include/exports.h b/Include/exports.h
+index 0c646d5..ebe482d 100644
+--- a/Include/exports.h
++++ b/Include/exports.h
+@@ -25,7 +25,8 @@
+ #endif
+ 
+ #if defined(_WIN32) || defined(__CYGWIN__)
+-    #if defined(Py_ENABLE_SHARED)
++    //#if defined(Py_ENABLE_SHARED)
++    #if 1 == 0  // MONOLITHPY: Always use static linking
+         #define Py_IMPORTED_SYMBOL __declspec(dllimport)
+         #define Py_EXPORTED_SYMBOL __declspec(dllexport)
+         #define Py_LOCAL_SYMBOL
+@@ -54,7 +55,8 @@
+ #endif
+ 
+ /* only get special linkage if built as shared or platform is Cygwin */
+-#if defined(Py_ENABLE_SHARED) || defined(__CYGWIN__)
++//#if defined(Py_ENABLE_SHARED) || defined(__CYGWIN__)
++#if 1 == 0  // MONOLITHPY: Always use static linking
+ #       if defined(HAVE_DECLSPEC_DLL)
+ #               if defined(Py_BUILD_CORE) && !defined(Py_BUILD_CORE_MODULE)
+ #                       define PyAPI_FUNC(RTYPE) Py_EXPORTED_SYMBOL RTYPE
+diff --git a/Include/internal/pycore_importdl.h b/Include/internal/pycore_importdl.h
+index 525a16f..bde0c99 100644
+--- a/Include/internal/pycore_importdl.h
++++ b/Include/internal/pycore_importdl.h
+@@ -120,13 +120,13 @@ typedef FARPROC dl_funcptr;
+ #endif
+ 
+ #ifdef PYD_PLATFORM_TAG
+-#  define PYD_SOABI "cp" Py_STRINGIFY(PY_MAJOR_VERSION) Py_STRINGIFY(PY_MINOR_VERSION) PYD_THREADING_TAG "-" PYD_PLATFORM_TAG
++#  define PYD_SOABI "mp" Py_STRINGIFY(PY_MAJOR_VERSION) Py_STRINGIFY(PY_MINOR_VERSION) PYD_THREADING_TAG "-" PYD_PLATFORM_TAG
+ #else
+-#  define PYD_SOABI "cp" Py_STRINGIFY(PY_MAJOR_VERSION) Py_STRINGIFY(PY_MINOR_VERSION) PYD_THREADING_TAG
++#  define PYD_SOABI "mp" Py_STRINGIFY(PY_MAJOR_VERSION) Py_STRINGIFY(PY_MINOR_VERSION) PYD_THREADING_TAG
+ #endif
+ 
+-#define PYD_TAGGED_SUFFIX PYD_DEBUG_SUFFIX "." PYD_SOABI ".pyd"
+-#define PYD_UNTAGGED_SUFFIX PYD_DEBUG_SUFFIX ".pyd"
++#define PYD_TAGGED_SUFFIX PYD_DEBUG_SUFFIX "." PYD_SOABI ".lib"
++#define PYD_UNTAGGED_SUFFIX PYD_DEBUG_SUFFIX ".lib"
+ 
+ #else
+ typedef void (*dl_funcptr)(void);
+diff --git a/Include/staticinit.h b/Include/staticinit.h
+new file mode 100644
+index 0000000..e064927
+--- /dev/null
++++ b/Include/staticinit.h
+@@ -0,0 +1,72 @@
++#ifndef Py_STATICINIT_H
++#define Py_STATICINIT_H
++
++#include "object.h"
++#include "import.h"
++
++#define NUITKA_PYTHON_STATIC
++
++#if defined(Py_BUILD_CORE) && !defined(Py_BUILD_CORE_MODULE)
++#ifdef __cplusplus
++extern "C" {
++#endif
++
++#if defined(_WIN64) || defined(_WIN32)
++    extern  PyObject* PyInit_unicodedata(void);
++    extern  PyObject* PyInit_select(void);
++    extern  PyObject* PyInit__bz2(void);
++    extern  PyObject* PyInit__lzma(void);
++    extern  PyObject* PyInit__hashlib(void);
++    extern  PyObject* PyInit_pyexpat(void);
++    extern  PyObject* PyInit__socket(void);
++    extern  PyObject* PyInit__ssl(void);
++    extern  PyObject* PyInit__queue(void);
++    extern  PyObject* PyInit__multiprocessing(void);
++    extern  PyObject* PyInit__decimal(void);
++    extern  PyObject* PyInit__ctypes(void);
++    extern  PyObject* PyInit__asyncio(void);
++    extern  PyObject* PyInit__overlapped(void);
++    extern  PyObject* PyInit__elementtree(void);
++    extern  PyObject* PyInit__uuid(void);
++    extern  PyObject* PyInit__sqlite3(void);
++    extern  PyObject* PyInit__tkinter(void);
++    extern  PyObject* PyInit__zoneinfo(void);
++    extern  PyObject* PyInit__zstd(void);
++    extern  PyObject* PyInit__remote_debugging(void);
++#endif
++
++#ifdef __cplusplus
++}
++#endif // __cplusplus
++
++static inline void Py_InitStaticModules(void) {
++
++#if defined(_WIN64) || defined(_WIN32)
++    PyImport_AppendInittab("unicodedata", PyInit_unicodedata);
++    PyImport_AppendInittab("select", PyInit_select);
++    PyImport_AppendInittab("_bz2", PyInit__bz2);
++    PyImport_AppendInittab("_lzma", PyInit__lzma);
++    PyImport_AppendInittab("_hashlib", PyInit__hashlib);
++    PyImport_AppendInittab("pyexpat", PyInit_pyexpat);
++    PyImport_AppendInittab("_socket", PyInit__socket);
++    PyImport_AppendInittab("_ssl", PyInit__ssl);
++    PyImport_AppendInittab("_queue", PyInit__queue);
++    PyImport_AppendInittab("_multiprocessing", PyInit__multiprocessing);
++    PyImport_AppendInittab("_decimal", PyInit__decimal);
++    PyImport_AppendInittab("_ctypes", PyInit__ctypes);
++    PyImport_AppendInittab("_asyncio", PyInit__asyncio);
++    PyImport_AppendInittab("_overlapped", PyInit__overlapped);
++    PyImport_AppendInittab("_elementtree", PyInit__elementtree);
++    PyImport_AppendInittab("_uuid", PyInit__uuid);
++    PyImport_AppendInittab("_sqlite3", PyInit__sqlite3);
++    PyImport_AppendInittab("_tkinter", PyInit__tkinter);
++    PyImport_AppendInittab("_zoneinfo", PyInit__zoneinfo);
++    PyImport_AppendInittab("_zstd", PyInit__zstd);
++    PyImport_AppendInittab("_remote_debugging", PyInit__remote_debugging);
++#endif
++
++}
++
++#endif
++
++#endif // !Py_STATICINIT_H
+diff --git a/Lib/ctypes/__init__.py b/Lib/ctypes/__init__.py
+index 1aeb21e..345a4bb 100644
+--- a/Lib/ctypes/__init__.py
++++ b/Lib/ctypes/__init__.py
+@@ -558,16 +558,14 @@ def LoadLibrary(self, name):
+ cdll = LibraryLoader(CDLL)
+ pydll = LibraryLoader(PyDLL)
+ 
+-if _os.name == "nt":
+-    pythonapi = PyDLL("python dll", None, _sys.dllhandle)
+-elif _sys.platform in ["android", "cygwin"]:
+-    # These are Unix-like platforms which use a dynamically-linked libpython.
+-    pythonapi = PyDLL(_sysconfig.get_config_var("LDLIBRARY"))
+-else:
+-    try:
+-        pythonapi = PyDLL(None)
+-    except OSError:
+-        pythonapi = None
++#if _os.name == "nt":
++#    pythonapi = PyDLL("python dll", None, _sys.dllhandle)
++#elif _sys.platform in ["android", "cygwin"]:
++#    # These are Unix-like platforms which use a dynamically-linked libpython.
++#    pythonapi = PyDLL(_sysconfig.get_config_var("LDLIBRARY"))
++#else:
++#    pythonapi = PyDLL(None)
++pythonapi = None
+ 
+ 
+ if _os.name == "nt":
+diff --git a/Lib/importlib/_bootstrap.py b/Lib/importlib/_bootstrap.py
+index 9d911e1..0d9d2ea 100644
+--- a/Lib/importlib/_bootstrap.py
++++ b/Lib/importlib/_bootstrap.py
+@@ -1020,6 +1020,13 @@ def is_package(cls, fullname):
+         """Return False as built-in modules are never packages."""
+         return False
+ 
++    @classmethod
++    def iter_modules(cls, prefix=''):
++        """Yield all built-in modules matching the given prefix."""
++        for name in sys.builtin_module_names:
++            if name.startswith(prefix):
++                yield name, False
++
+     load_module = classmethod(_load_module_shim)
+ 
+ 
+diff --git a/Makefile.pre.in b/Makefile.pre.in
+index 7ca65dd..1c49a62 100644
+--- a/Makefile.pre.in
++++ b/Makefile.pre.in
+@@ -36,14 +36,13 @@ abs_builddir=	@abs_builddir@
+ 
+ CC=		@CC@
+ CXX=		@CXX@
++MAINCC=		@MAINCC@
+ LINKCC=		@LINKCC@
+ AR=		@AR@
+ READELF=	@READELF@
+ SOABI=		@SOABI@
+-ABIFLAGS=	@ABIFLAGS@
+-ABI_THREAD=	@ABI_THREAD@
+ LDVERSION=	@LDVERSION@
+-LIBPYTHON=@LIBPYTHON@
++LIBPYTHON=	@LIBPYTHON@
+ GITVERSION=	@GITVERSION@
+ GITTAG=		@GITTAG@
+ GITBRANCH=	@GITBRANCH@
+@@ -804,7 +803,7 @@ list-targets:
+ 
+ .PHONY: build_all
+ build_all:	check-clean-src check-app-store-compliance $(BUILDPYTHON) platform sharedmods \
+-		gdbhooks Programs/_testembed scripts checksharedmods rundsymutil build-details.json
++		gdbhooks scripts checksharedmods rundsymutil build-details.json
+ 
+ .PHONY: build_wasm
+ build_wasm: check-clean-src $(BUILDPYTHON) platform sharedmods \
+@@ -1014,7 +1013,7 @@ build-details.json: pybuilddir.txt
+ 	$(RUNSHARED) $(PYTHON_FOR_BUILD) $(srcdir)/Tools/build/generate-build-details.py `cat pybuilddir.txt`/build-details.json
+ 
+ # Build static library
+-$(LIBRARY): $(LIBRARY_OBJS)
++$(LIBRARY): $(LIBRARY_OBJS) $(LIBHACL_SHA2_LIB_STATIC) $(LIBHACL_BLAKE2_LIB_STATIC) $(LIBHACL_HMAC_LIB_STATIC)
+ 	-rm -f $@
+ 	$(AR) $(ARFLAGS) $@ $(LIBRARY_OBJS)
+ 
+@@ -1171,6 +1170,7 @@ web_example_pyrepl_jspi: $(WEBEX2)/python.mjs $(WEBEX2)/index.html $(WEBEX2)/src
+ # Header files
+ 
+ PYTHON_HEADERS= \
++		$(srcdir)/Include/mp_embed.h \
+ 		$(srcdir)/Include/Python.h \
+ 		$(srcdir)/Include/abstract.h \
+ 		$(srcdir)/Include/audit.h \
+@@ -1681,7 +1681,7 @@ BOOTSTRAP_HEADERS = \
+ 
+ Programs/_bootstrap_python.o: Programs/_bootstrap_python.c $(BOOTSTRAP_HEADERS) $(PYTHON_HEADERS)
+ 
+-_bootstrap_python: $(LIBRARY_OBJS_OMIT_FROZEN) Programs/_bootstrap_python.o Modules/getpath.o Modules/Setup.local
++_bootstrap_python: $(LIBRARY_OBJS_OMIT_FROZEN) Programs/_bootstrap_python.o Modules/getpath.o Modules/Setup.local $(LIBHACL_SHA2_LIB_STATIC) $(LIBHACL_BLAKE2_LIB_STATIC) $(LIBHACL_HMAC_LIB_STATIC)
+ 	$(LINKCC) $(PY_LDFLAGS_NOLTO) -o $@ $(LIBRARY_OBJS_OMIT_FROZEN) \
+ 		Programs/_bootstrap_python.o Modules/getpath.o $(LIBS) $(MODLIBS) $(SYSLIBS)
+ 	# Dummy pybuilddir.txt  is needed for _bootstrap_python to be runnable
+@@ -1717,51 +1717,12 @@ _bootstrap_python: $(LIBRARY_OBJS_OMIT_FROZEN) Programs/_bootstrap_python.o Modu
+ FROZEN_FILES_IN = \
+ 		Lib/importlib/_bootstrap.py \
+ 		Lib/importlib/_bootstrap_external.py \
+-		Lib/zipimport.py \
+-		Lib/abc.py \
+-		Lib/codecs.py \
+-		Lib/io.py \
+-		Lib/_collections_abc.py \
+-		Lib/_sitebuiltins.py \
+-		Lib/genericpath.py \
+-		Lib/ntpath.py \
+-		Lib/posixpath.py \
+-		Lib/os.py \
+-		Lib/site.py \
+-		Lib/stat.py \
+-		Lib/importlib/util.py \
+-		Lib/importlib/machinery.py \
+-		Lib/runpy.py \
+-		Lib/__hello__.py \
+-		Lib/__phello__/__init__.py \
+-		Lib/__phello__/ham/__init__.py \
+-		Lib/__phello__/ham/eggs.py \
+-		Lib/__phello__/spam.py \
+-		Tools/freeze/flag.py
++		Lib/io.py
+ # End FROZEN_FILES_IN
+ FROZEN_FILES_OUT = \
+ 		Python/frozen_modules/importlib._bootstrap.h \
+ 		Python/frozen_modules/importlib._bootstrap_external.h \
+-		Python/frozen_modules/zipimport.h \
+-		Python/frozen_modules/abc.h \
+-		Python/frozen_modules/codecs.h \
+ 		Python/frozen_modules/io.h \
+-		Python/frozen_modules/_collections_abc.h \
+-		Python/frozen_modules/_sitebuiltins.h \
+-		Python/frozen_modules/genericpath.h \
+-		Python/frozen_modules/ntpath.h \
+-		Python/frozen_modules/posixpath.h \
+-		Python/frozen_modules/os.h \
+-		Python/frozen_modules/site.h \
+-		Python/frozen_modules/stat.h \
+-		Python/frozen_modules/importlib.util.h \
+-		Python/frozen_modules/importlib.machinery.h \
+-		Python/frozen_modules/runpy.h \
+-		Python/frozen_modules/__hello__.h \
+-		Python/frozen_modules/__phello__.h \
+-		Python/frozen_modules/__phello__.ham.h \
+-		Python/frozen_modules/__phello__.ham.eggs.h \
+-		Python/frozen_modules/__phello__.spam.h \
+ 		Python/frozen_modules/frozen_only.h
+ # End FROZEN_FILES_OUT
+ 
+@@ -1769,7 +1730,7 @@ Programs/_freeze_module.o: Programs/_freeze_module.c Makefile
+ 
+ Modules/getpath_noop.o: $(srcdir)/Modules/getpath_noop.c Makefile
+ 
+-Programs/_freeze_module: Programs/_freeze_module.o Modules/getpath_noop.o $(LIBRARY_OBJS_OMIT_FROZEN)
++Programs/_freeze_module: Programs/_freeze_module.o Modules/getpath_noop.o $(LIBRARY_OBJS_OMIT_FROZEN) $(LIBHACL_SHA2_LIB_STATIC) $(LIBHACL_BLAKE2_LIB_STATIC) $(LIBHACL_HMAC_LIB_STATIC)
+ 	$(LINKCC) $(PY_CORE_LDFLAGS) -o $@ Programs/_freeze_module.o Modules/getpath_noop.o $(LIBRARY_OBJS_OMIT_FROZEN) $(LIBS) $(MODLIBS) $(SYSLIBS)
+ 
+ # We manually freeze getpath.py rather than through freeze_modules
+@@ -1778,75 +1739,24 @@ Python/frozen_modules/getpath.h: Modules/getpath.py $(FREEZE_MODULE_BOOTSTRAP_DE
+ 
+ # BEGIN: freezing modules
+ 
++Python/frozen_modules/zipimport.h: Lib/zipimport.py $(FREEZE_MODULE_BOOTSTRAP_DEPS)
++	$(FREEZE_MODULE_BOOTSTRAP) zipimport $(srcdir)/Lib/zipimport.py Python/frozen_modules/zipimport.h
++
+ Python/frozen_modules/importlib._bootstrap.h: Lib/importlib/_bootstrap.py $(FREEZE_MODULE_BOOTSTRAP_DEPS)
+ 	$(FREEZE_MODULE_BOOTSTRAP) importlib._bootstrap $(srcdir)/Lib/importlib/_bootstrap.py Python/frozen_modules/importlib._bootstrap.h
+ 
+ Python/frozen_modules/importlib._bootstrap_external.h: Lib/importlib/_bootstrap_external.py $(FREEZE_MODULE_BOOTSTRAP_DEPS)
+ 	$(FREEZE_MODULE_BOOTSTRAP) importlib._bootstrap_external $(srcdir)/Lib/importlib/_bootstrap_external.py Python/frozen_modules/importlib._bootstrap_external.h
+ 
+-Python/frozen_modules/zipimport.h: Lib/zipimport.py $(FREEZE_MODULE_BOOTSTRAP_DEPS)
+-	$(FREEZE_MODULE_BOOTSTRAP) zipimport $(srcdir)/Lib/zipimport.py Python/frozen_modules/zipimport.h
+-
+-Python/frozen_modules/abc.h: Lib/abc.py $(FREEZE_MODULE_DEPS)
+-	$(FREEZE_MODULE) abc $(srcdir)/Lib/abc.py Python/frozen_modules/abc.h
+-
+-Python/frozen_modules/codecs.h: Lib/codecs.py $(FREEZE_MODULE_DEPS)
+-	$(FREEZE_MODULE) codecs $(srcdir)/Lib/codecs.py Python/frozen_modules/codecs.h
++Python/frozen_modules/frozen_only.h: Tools/freeze/flag.py $(FREEZE_MODULE_DEPS)
++	$(FREEZE_MODULE) frozen_only $(srcdir)/Tools/freeze/flag.py Python/frozen_modules/frozen_only.h
+ 
+ Python/frozen_modules/io.h: Lib/io.py $(FREEZE_MODULE_DEPS)
+ 	$(FREEZE_MODULE) io $(srcdir)/Lib/io.py Python/frozen_modules/io.h
+ 
+-Python/frozen_modules/_collections_abc.h: Lib/_collections_abc.py $(FREEZE_MODULE_DEPS)
+-	$(FREEZE_MODULE) _collections_abc $(srcdir)/Lib/_collections_abc.py Python/frozen_modules/_collections_abc.h
+-
+-Python/frozen_modules/_sitebuiltins.h: Lib/_sitebuiltins.py $(FREEZE_MODULE_DEPS)
+-	$(FREEZE_MODULE) _sitebuiltins $(srcdir)/Lib/_sitebuiltins.py Python/frozen_modules/_sitebuiltins.h
+-
+-Python/frozen_modules/genericpath.h: Lib/genericpath.py $(FREEZE_MODULE_DEPS)
+-	$(FREEZE_MODULE) genericpath $(srcdir)/Lib/genericpath.py Python/frozen_modules/genericpath.h
+-
+-Python/frozen_modules/ntpath.h: Lib/ntpath.py $(FREEZE_MODULE_DEPS)
+-	$(FREEZE_MODULE) ntpath $(srcdir)/Lib/ntpath.py Python/frozen_modules/ntpath.h
+-
+-Python/frozen_modules/posixpath.h: Lib/posixpath.py $(FREEZE_MODULE_DEPS)
+-	$(FREEZE_MODULE) posixpath $(srcdir)/Lib/posixpath.py Python/frozen_modules/posixpath.h
+-
+-Python/frozen_modules/os.h: Lib/os.py $(FREEZE_MODULE_DEPS)
+-	$(FREEZE_MODULE) os $(srcdir)/Lib/os.py Python/frozen_modules/os.h
+-
+-Python/frozen_modules/site.h: Lib/site.py $(FREEZE_MODULE_DEPS)
+-	$(FREEZE_MODULE) site $(srcdir)/Lib/site.py Python/frozen_modules/site.h
+-
+-Python/frozen_modules/stat.h: Lib/stat.py $(FREEZE_MODULE_DEPS)
+-	$(FREEZE_MODULE) stat $(srcdir)/Lib/stat.py Python/frozen_modules/stat.h
+-
+-Python/frozen_modules/importlib.util.h: Lib/importlib/util.py $(FREEZE_MODULE_DEPS)
+-	$(FREEZE_MODULE) importlib.util $(srcdir)/Lib/importlib/util.py Python/frozen_modules/importlib.util.h
+-
+-Python/frozen_modules/importlib.machinery.h: Lib/importlib/machinery.py $(FREEZE_MODULE_DEPS)
+-	$(FREEZE_MODULE) importlib.machinery $(srcdir)/Lib/importlib/machinery.py Python/frozen_modules/importlib.machinery.h
+-
+-Python/frozen_modules/runpy.h: Lib/runpy.py $(FREEZE_MODULE_DEPS)
+-	$(FREEZE_MODULE) runpy $(srcdir)/Lib/runpy.py Python/frozen_modules/runpy.h
+-
+-Python/frozen_modules/__hello__.h: Lib/__hello__.py $(FREEZE_MODULE_DEPS)
+-	$(FREEZE_MODULE) __hello__ $(srcdir)/Lib/__hello__.py Python/frozen_modules/__hello__.h
+-
+-Python/frozen_modules/__phello__.h: Lib/__phello__/__init__.py $(FREEZE_MODULE_DEPS)
+-	$(FREEZE_MODULE) __phello__ $(srcdir)/Lib/__phello__/__init__.py Python/frozen_modules/__phello__.h
+-
+-Python/frozen_modules/__phello__.ham.h: Lib/__phello__/ham/__init__.py $(FREEZE_MODULE_DEPS)
+-	$(FREEZE_MODULE) __phello__.ham $(srcdir)/Lib/__phello__/ham/__init__.py Python/frozen_modules/__phello__.ham.h
+-
+-Python/frozen_modules/__phello__.ham.eggs.h: Lib/__phello__/ham/eggs.py $(FREEZE_MODULE_DEPS)
+-	$(FREEZE_MODULE) __phello__.ham.eggs $(srcdir)/Lib/__phello__/ham/eggs.py Python/frozen_modules/__phello__.ham.eggs.h
+-
+-Python/frozen_modules/__phello__.spam.h: Lib/__phello__/spam.py $(FREEZE_MODULE_DEPS)
+-	$(FREEZE_MODULE) __phello__.spam $(srcdir)/Lib/__phello__/spam.py Python/frozen_modules/__phello__.spam.h
+-
+-Python/frozen_modules/frozen_only.h: Tools/freeze/flag.py $(FREEZE_MODULE_DEPS)
+-	$(FREEZE_MODULE) frozen_only $(srcdir)/Tools/freeze/flag.py Python/frozen_modules/frozen_only.h
+-
++# We do not freeze most modules in MonolithPy to avoid contaminating the binary
++# with useless bytecode. Only the minimum required to keep pure-Python stdlib
++# modules resolvable regardless of cwd is frozen here.
+ # END: freezing modules
+ 
+ Tools/build/freeze_modules.py: $(FREEZE_MODULE)
+@@ -1856,6 +1766,22 @@ regen-frozen: Tools/build/freeze_modules.py $(FROZEN_FILES_IN)
+ 	$(PYTHON_FOR_REGEN) $(srcdir)/Tools/build/freeze_modules.py --frozen-modules
+ 	@echo "The Makefile was updated, you may need to re-run make."
+ 
++############################################################################
++# Deepfreeze targets
++
++.PHONY: regen-deepfreeze
++regen-deepfreeze: $(DEEPFREEZE_C)
++
++DEEPFREEZE_DEPS=$(srcdir)/Tools/scripts/deepfreeze.py $(FREEZE_MODULE_DEPS) $(FROZEN_FILES_OUT)
++
++# BEGIN: deepfreeze modules
++$(DEEPFREEZE_C): $(DEEPFREEZE_DEPS)
++	$(PYTHON_FOR_FREEZE) $(srcdir)/Tools/scripts/deepfreeze.py \
++	Python/frozen_modules/importlib._bootstrap.h:importlib._bootstrap \
++	Python/frozen_modules/importlib._bootstrap_external.h:importlib._bootstrap_external \
++	-o Python/deepfreeze/deepfreeze.c
++# END: deepfreeze modules
++
+ # We keep this renamed target around for folks with muscle memory.
+ .PHONY: regen-importlib
+ regen-importlib: regen-frozen
+@@ -2021,10 +1947,10 @@ regen-ast:
+ regen-token:
+ 	# Regenerate Doc/library/token-list.inc from Grammar/Tokens
+ 	# using Tools/build/generate_token.py
+-	$(PYTHON_FOR_REGEN) $(srcdir)/Tools/build/generate_token.py rst \
+-		$(srcdir)/Grammar/Tokens \
+-		$(srcdir)/Doc/library/token-list.inc \
+-		$(srcdir)/Doc/library/token.rst
++	#$(PYTHON_FOR_REGEN) $(srcdir)/Tools/build/generate_token.py rst \
++	#	$(srcdir)/Grammar/Tokens \
++	#	$(srcdir)/Doc/library/token-list.inc \
++	#	$(srcdir)/Doc/library/token.rst
+ 	# Regenerate Include/internal/pycore_token.h from Grammar/Tokens
+ 	# using Tools/build/generate_token.py
+ 	$(PYTHON_FOR_REGEN) $(srcdir)/Tools/build/generate_token.py h \
+@@ -2052,7 +1978,7 @@ regen-keyword:
+ 	$(UPDATE_FILE) $(srcdir)/Lib/keyword.py $(srcdir)/Lib/keyword.py.new
+ 
+ .PHONY: regen-stdlib-module-names
+-regen-stdlib-module-names: all Programs/_testembed
++regen-stdlib-module-names: all
+ 	# Regenerate Python/stdlib_module_names.h
+ 	# using Tools/build/generate_stdlib_module_names.py
+ 	$(RUNSHARED) ./$(BUILDPYTHON) \
+@@ -2590,8 +2516,7 @@ LIBSUBDIRS=	asyncio \
+ 		xmlrpc \
+ 		zipfile zipfile/_path \
+ 		zoneinfo \
+-		_pyrepl \
+-		__phello__
++		_pyrepl
+ TESTSUBDIRS=	idlelib/idle_test \
+ 		test \
+ 		test/test_ast \
+@@ -2677,7 +2602,6 @@ TESTSUBDIRS=	idlelib/idle_test \
+ 		test/test_importlib/source \
+ 		test/test_inspect \
+ 		test/test_interpreters \
+-		test/test_json \
+ 		test/test_module \
+ 		test/test_multiprocessing_fork \
+ 		test/test_multiprocessing_forkserver \
+@@ -2736,7 +2660,10 @@ TESTSUBDIRS=	idlelib/idle_test \
+ 		test/wheeldata \
+ 		test/xmltestdata \
+ 		test/xmltestdata/c14n-20 \
+-		test/zipimport_data
++		test/zipimport_data \
++		__mp__ \
++		__mp__/tools \
++		__mp__/tools/pyobjtools
+ 
+ COMPILEALL_OPTS=-j0
+ 
+@@ -2953,6 +2880,8 @@ libainstall: all scripts
+ 		$(INSTALL_DATA) Programs/python.o $(DESTDIR)$(LIBPL)/python.o; \
+ 	fi
+ 	$(INSTALL_DATA) Modules/config.c $(DESTDIR)$(LIBPL)/config.c
++	$(INSTALL_DATA) Programs/python.o $(DESTDIR)$(LIBPL)/python.o
++	$(INSTALL_DATA) Programs/python.c $(prefix)/python.c
+ 	$(INSTALL_DATA) $(srcdir)/Modules/config.c.in $(DESTDIR)$(LIBPL)/config.c.in
+ 	$(INSTALL_DATA) Makefile $(DESTDIR)$(LIBPL)/Makefile
+ 	$(INSTALL_DATA) $(srcdir)/Modules/Setup $(DESTDIR)$(LIBPL)/Setup
+diff --git a/Modules/Setup b/Modules/Setup
+index a066982..7eaffaf 100644
+--- a/Modules/Setup
++++ b/Modules/Setup
+@@ -127,97 +127,102 @@ PYTHONPATH=$(COREPYTHONPATH)
+ # detail; also note that *static* or *disabled* cancels this effect):
+ 
+ #*shared*
++*static*
+ 
+ # Modules that should always be present (POSIX and Windows):
+ 
+-#_asyncio _asynciomodule.c
+-#_bisect _bisectmodule.c
+-#_csv _csv.c
+-#_datetime _datetimemodule.c
+-#_decimal _decimal/_decimal.c
+-#_heapq _heapqmodule.c
+-#_interpchannels _interpchannelsmodule.c
+-#_interpqueues _interpqueuesmodule.c
+-#_interpreters _interpretersmodule.c
+-#_json _json.c
+-#_lsprof _lsprof.c rotatingtree.c
+-#_multiprocessing -I$(srcdir)/Modules/_multiprocessing _multiprocessing/multiprocessing.c _multiprocessing/semaphore.c
+-#_opcode _opcode.c
+-#_pickle _pickle.c
+-#_queue _queuemodule.c
+-#_random _randommodule.c
+-#_socket socketmodule.c
+-#_statistics _statisticsmodule.c
+-#_struct _struct.c
+-#_types _typesmodule.c
+-#_typing _typingmodule.c
+-#_zoneinfo _zoneinfo.c
+-#array arraymodule.c
+-#binascii binascii.c
+-#cmath cmathmodule.c
+-#math mathmodule.c
+-#mmap mmapmodule.c
+-#select selectmodule.c
+-#_sysconfig _sysconfig.c
++_asyncio _asynciomodule.c
++_bisect _bisectmodule.c
++# _contextvars is now a core built-in compiled from Python/_contextvars.c
++# (upstream d687900f981) and registered via Modules/config.c.in, so it no
++# longer needs a Setup entry.
++_csv _csv.c
++_datetime _datetimemodule.c
++_decimal _decimal/_decimal.c
++_heapq _heapqmodule.c
++_interpchannels _interpchannelsmodule.c
++_interpqueues _interpqueuesmodule.c
++_interpreters _interpretersmodule.c
++_json _json.c
++_lsprof _lsprof.c rotatingtree.c
++_multiprocessing -I$(srcdir)/Modules/_multiprocessing _multiprocessing/multiprocessing.c _multiprocessing/semaphore.c
++_opcode _opcode.c
++_pickle _pickle.c
++_queue _queuemodule.c
++_random _randommodule.c
++_socket socketmodule.c
++_statistics _statisticsmodule.c
++_struct _struct.c
++_typing _typingmodule.c
++_zoneinfo _zoneinfo.c
++array arraymodule.c
++binascii binascii.c
++cmath cmathmodule.c
++math mathmodule.c
++mmap mmapmodule.c
++select selectmodule.c
++_sysconfig _sysconfig.c
+ 
+ # XML
+-#_elementtree _elementtree.c
+-#pyexpat pyexpat.c
++_elementtree _elementtree.c
++pyexpat pyexpat.c
+ 
+-# hashing builtins
+-#_blake2 blake2module.c
+-#_md5 md5module.c
+-#_sha1 sha1module.c
+-#_sha2 sha2module.c
+-#_sha3 sha3module.c
+-#_hmac hmacmodule.c
++# hashing builtins - HACL*-backed. Upstream moved blake2 to use the
++# same libHacl_Hash_*.a pattern as sha2 (commit 325e9b8ef40).
++_blake2 blake2module.c -I$(srcdir)/Modules/_hacl/include Modules/_hacl/libHacl_Hash_BLAKE2.a
++_md5 md5module.c -I$(srcdir)/Modules/_hacl/include _hacl/Hacl_Hash_MD5.c -D_BSD_SOURCE -D_DEFAULT_SOURCE
++_sha1 sha1module.c -I$(srcdir)/Modules/_hacl/include _hacl/Hacl_Hash_SHA1.c -D_BSD_SOURCE -D_DEFAULT_SOURCE
++_sha2 sha2module.c -I$(srcdir)/Modules/_hacl/include Modules/_hacl/libHacl_Hash_SHA2.a
++_sha3 sha3module.c -I$(srcdir)/Modules/_hacl/include _hacl/Hacl_Hash_SHA3.c -D_BSD_SOURCE -D_DEFAULT_SOURCE
++_hmac hmacmodule.c -I$(srcdir)/Modules/_hacl/include Modules/_hacl/libHacl_HMAC.a
++
++# New in 3.14: remote-process debugging support.
++_remote_debugging _remote_debugging_module.c
+ 
+ # text encodings and unicode
+-#_codecs_cn cjkcodecs/_codecs_cn.c
+-#_codecs_hk cjkcodecs/_codecs_hk.c
+-#_codecs_iso2022 cjkcodecs/_codecs_iso2022.c
+-#_codecs_jp cjkcodecs/_codecs_jp.c
+-#_codecs_kr cjkcodecs/_codecs_kr.c
+-#_codecs_tw cjkcodecs/_codecs_tw.c
+-#_multibytecodec cjkcodecs/multibytecodec.c
+-#unicodedata unicodedata.c
++_codecs_cn cjkcodecs/_codecs_cn.c
++_codecs_hk cjkcodecs/_codecs_hk.c
++_codecs_iso2022 cjkcodecs/_codecs_iso2022.c
++_codecs_jp cjkcodecs/_codecs_jp.c
++_codecs_kr cjkcodecs/_codecs_kr.c
++_codecs_tw cjkcodecs/_codecs_tw.c
++_multibytecodec cjkcodecs/multibytecodec.c
++unicodedata unicodedata.c
+ 
+ # Modules with some UNIX dependencies
+ 
+-#_posixsubprocess _posixsubprocess.c
+-#_posixshmem -I$(srcdir)/Modules/_multiprocessing _multiprocessing/posixshmem.c -lrt
+-#fcntl fcntlmodule.c
+-#grp grpmodule.c
+-#resource resource.c
+-#syslog syslogmodule.c
+-#termios termios.c
++_posixsubprocess _posixsubprocess.c
++_posixshmem -I$(srcdir)/Modules/_multiprocessing _multiprocessing/posixshmem.c -lrt
++fcntl fcntlmodule.c
++grp grpmodule.c
++resource resource.c
++syslog syslogmodule.c
++termios termios.c
+ 
+ # Modules that require external libraries.
+ 
+-#_bz2 _bz2module.c -lbz2
+-#_ctypes _ctypes/_ctypes.c _ctypes/callbacks.c _ctypes/callproc.c _ctypes/stgdict.c _ctypes/cfield.c -ldl -lffi -DHAVE_FFI_PREP_CIF_VAR -DHAVE_FFI_PREP_CLOSURE_LOC -DHAVE_FFI_CLOSURE_ALLOC
++_bz2 _bz2module.c -l:libbz2.a
++_ctypes _ctypes/_ctypes.c _ctypes/callbacks.c _ctypes/callproc.c _ctypes/stgdict.c _ctypes/cfield.c -ldl -l:libffi.a -DHAVE_FFI_PREP_CIF_VAR -DHAVE_FFI_PREP_CLOSURE_LOC -DHAVE_FFI_CLOSURE_ALLOC
+ # The _dbm module supports NDBM, GDBM with compat module, and Berkeley DB.
+-#_dbm _dbmmodule.c -lgdbm_compat -DUSE_GDBM_COMPAT
+-#_gdbm _gdbmmodule.c -lgdbm
+-#_lzma _lzmamodule.c -llzma
+-#_uuid _uuidmodule.c -luuid
+-#_zstd _zstd/_zstdmodule.c -lzstd -I$(srcdir)/Modules/_zstd
+-#zlib  zlibmodule.c -lz
++#_dbm _dbmmodule.c -l:libgdbm_compat.a -DUSE_GDBM_COMPAT
++#_gdbm _gdbmmodule.c -l:libgdbm.a
++_lzma _lzmamodule.c -l:liblzma.a
++_sqlite3 -I$(srcdir)/Modules/_sqlite _sqlite/blob.c _sqlite/connection.c _sqlite/cursor.c _sqlite/microprotocols.c _sqlite/module.c _sqlite/prepare_protocol.c _sqlite/row.c _sqlite/statement.c _sqlite/util.c -l:libsqlite3.a -DMODULE_NAME='"sqlite3"' -DSQLITE_ENABLE_COLUMN_METADATA
++_uuid _uuidmodule.c -l:libuuid.a
++_zstd _zstd/_zstdmodule.c _zstd/compressor.c _zstd/decompressor.c _zstd/zstddict.c -I$(srcdir)/Modules/_zstd -l:libzstd.a
++zlib  zlibmodule.c -l:libz.a
+ 
+ # The readline module also supports libeditline (-leditline).
+ # Some systems may require -ltermcap or -ltermlib.
+-#readline readline.c -lreadline -ltermcap
++#readline readline.c -l:libeditline.a -DWITH_EDITLINE
+ 
+ # OpenSSL bindings
+ #_ssl _ssl.c $(OPENSSL_INCLUDES) $(OPENSSL_LDFLAGS) $(OPENSSL_LIBS)
+ #_hashlib _hashopenssl.c $(OPENSSL_INCLUDES) $(OPENSSL_LDFLAGS) -lcrypto
+ 
+ # To statically link OpenSSL:
+-# _ssl _ssl.c $(OPENSSL_INCLUDES) $(OPENSSL_LDFLAGS) \
+-#     -l:libssl.a -Wl,--exclude-libs,libssl.a \
+-#     -l:libcrypto.a -Wl,--exclude-libs,libcrypto.a
+-# _hashlib _hashopenssl.c $(OPENSSL_INCLUDES) $(OPENSSL_LDFLAGS) \
+-#     -l:libcrypto.a -Wl,--exclude-libs,libcrypto.a
++_ssl _ssl.c $(OPENSSL_INCLUDES) $(OPENSSL_LDFLAGS) -l:libssl.a -l:libcrypto.a
++_hashlib _hashopenssl.c $(OPENSSL_INCLUDES) $(OPENSSL_LDFLAGS) -l:libcrypto.a
+ 
+ # The _tkinter module.
+ #
+@@ -230,39 +235,11 @@ PYTHONPATH=$(COREPYTHONPATH)
+ # done by the shell's "read" command and it may not be implemented on
+ # every system.
+ 
+-# *** Always uncomment this (leave the leading underscore in!):
+-#_tkinter _tkinter.c tkappinit.c -DWITH_APPINIT $(TCLTK_INCLUDES) $(TCLTK_LIBS) \
+-# *** Uncomment and edit to reflect where your Tcl/Tk libraries are:
+-#	-L/usr/local/lib \
+-# *** Uncomment and edit to reflect where your Tcl/Tk headers are:
+-#	-I/usr/local/include \
+-# *** Uncomment and edit to reflect where your X11 header files are:
+-#	-I/usr/X11R6/include \
+-# *** Or uncomment this for Solaris:
+-#	-I/usr/openwin/include \
+-# *** Uncomment and edit for Tix extension only:
+-#	-DWITH_TIX -ltix8.1.8.2 \
+-# *** Uncomment and edit for BLT extension only:
+-#	-DWITH_BLT -I/usr/local/blt/blt8.0-unoff/include -lBLT8.0 \
+-# *** Uncomment and edit for PIL (TkImaging) extension only:
+-#     (See http://www.pythonware.com/products/pil/ for more info)
+-#	-DWITH_PIL -I../Extensions/Imaging/libImaging  tkImaging.c \
+-# *** Uncomment and edit for TOGL extension only:
+-#	-DWITH_TOGL togl.c \
+-# *** Uncomment and edit to reflect where your X11 libraries are:
+-#	-L/usr/X11R6/lib \
+-# *** Or uncomment this for Solaris:
+-#	-L/usr/openwin/lib \
+-# *** Uncomment these for TOGL extension only:
+-#	-lGL -lGLU -lXext -lXmu \
+-# *** Uncomment for AIX:
+-#	-lld \
+-# *** Always uncomment this; X11 libraries to link with:
+-#	-lX11
++_tkinter _tkinter.c tkappinit.c -DWITH_APPINIT $(TCLTK_INCLUDES) $(TCLTK_LIBS) -l:libtk8.6.a -l:libtcl8.6.a -l:libX11.a -l:libxcb.a -l:libXss.a -l:libfontconfig.a -l:libXft.a -l:libXext.a -l:libXrandr.a -l:libXau.a -l:libXrender.a -l:libXdmcp.a -l:libfreetype.a -l:libexpat.a -l:libpng.a -l:libharfbuzz.a -l:libX11.a -l:libxcb.a
+ 
+ # Some system have -lcurses
+-#_curses -lncurses -lncursesw -ltermcap _cursesmodule.c
+-#_curses_panel -lpanel -lncurses _curses_panel.c
++_curses -l:libncursesw.a _cursesmodule.c
++_curses_panel -l:libpanelw.a -l:libncursesw.a _curses_panel.c
+ 
+ # macOS specific module, needs SystemConfiguration and CoreFoundation framework
+ # _scproxy _scproxy.c
+@@ -284,17 +261,46 @@ PYTHONPATH=$(COREPYTHONPATH)
+ 
+ #*shared*
+ #_ctypes_test _ctypes/_ctypes_test.c
+-#_remote_debugging _remote_debugging_module.c
+ #_testcapi _testcapimodule.c
+ #_testimportmultiple _testimportmultiple.c
+ #_testmultiphase _testmultiphase.c
++#_testexternalinspection _testexternalinspection.c
+ #_testsinglephase _testsinglephase.c
+ 
+ # ---
+ # Uncommenting the following line tells makesetup that all following modules
+ # are not built (see above for more detail).
+ #
+-#*disabled*
++*disabled*
++
++_xxsubinterpreters
++audioop
++_testcapi
++_testbuffer
++_testmultiphase
++_xxtestfuzz
++_testimportmultiple
++_testexternalinspection
++_testsinglephase
++_dbm
++nis
++_ctypes_test
++ossaudiodev
++xxlimited
++-lcrypto
++-lssl
++-ltk8.6
++-lz
++_testclinic
++_testclinic_limited
++_testinternalcapi
++_testlimitedcapi
++_uuid
++xxlimited_35
++xxsubtype
++_gdbm
++readline
++#_lzma
+ #
+ # _sqlite3 _tkinter _curses pyexpat
+ # _codecs_jp _codecs_kr _codecs_tw unicodedata
+diff --git a/Modules/Setup.macos b/Modules/Setup.macos
+new file mode 100644
+index 0000000..2f3eecf
+--- /dev/null
++++ b/Modules/Setup.macos
+@@ -0,0 +1,315 @@
++# -*- makefile -*-
++# The file Setup is used by the makesetup script to construct the files
++# Makefile and config.c, from Makefile.pre and config.c.in,
++# respectively.  Note that Makefile.pre is created from Makefile.pre.in
++# by the toplevel configure script.
++
++# (VPATH notes: Setup and Makefile.pre are in the build directory, as
++# are Makefile and config.c; the *.in files are in the source directory.)
++
++# Each line in this file describes one or more optional modules.
++# Modules configured here will not be compiled by the setup.py script,
++# so the file can be used to override setup.py's behavior.
++# Tag lines containing just the word "*static*", "*shared*" or "*disabled*"
++# (without the quotes but with the stars) are used to tag the following module
++# descriptions. Tag lines may alternate throughout this file.  Modules are
++# built statically when they are preceded by a "*static*" tag line or when
++# there is no tag line between the start of the file and the module
++# description.  Modules are built as a shared library when they are preceded by
++# a "*shared*" tag line.  Modules are not built at all, not by the Makefile,
++# nor by the setup.py script, when they are preceded by a "*disabled*" tag
++# line.
++
++# Lines have the following structure:
++#
++# <module> ... [<sourcefile> ...] [<cpparg> ...] [<library> ...]
++#
++# <sourcefile> is anything ending in .c (.C, .cc, .c++ are C++ files)
++# <cpparg> is anything starting with -I, -D, -U or -C
++# <library> is anything ending in .a or beginning with -l or -L
++# <module> is anything else but should be a valid Python
++# identifier (letters, digits, underscores, beginning with non-digit)
++#
++# (As the makesetup script changes, it may recognize some other
++# arguments as well, e.g. *.so and *.sl as libraries.  See the big
++# case statement in the makesetup script.)
++#
++# Lines can also have the form
++#
++# <name> = <value>
++#
++# which defines a Make variable definition inserted into Makefile.in.
++# You can also use any Make variable that is detected by configure and
++# defined in Makefile.pre.in, e.g. OpenSSL flags $(OPENSSL_INCLUDES).
++#
++# Rules generated by makesetup use additional variables:
++#
++# - All source file rules have a dependency on $(PYTHON_HEADERS) and on
++#   optional variable $(MODULES_{mod_upper}_DEPS).
++# - If no <cpparg> and no <library> arguments are given, then makesetup
++#   defaults to $(MODULES_{mod_upper}_CFLAGS) cppargs and
++#   $(MODULES_{mod_upper}_LDFLAGS) libraries. The variables are typically
++#   defined by configure.
++#
++# The build process works like this:
++#
++# 1. Build all modules that are declared as static in Modules/Setup,
++#    combine them into libpythonxy.a, combine that into python.
++# 2. Build all modules that are listed as shared in Modules/Setup.
++# 3. Invoke setup.py. That builds all modules that
++#    a) are not builtin, and
++#    b) are not listed in Modules/Setup, and
++#    c) can be build on the target
++#
++# Therefore, modules declared to be shared will not be
++# included in the config.c file, nor in the list of objects to be
++# added to the library archive, and their linker options won't be
++# added to the linker options. Rules to create their .o files and
++# their shared libraries will still be added to the Makefile, and
++# their names will be collected in the Make variable SHAREDMODS.  This
++# is used to build modules as shared libraries.  (They can be
++# installed using "make sharedinstall", which is implied by the
++# toplevel "make install" target.)  (For compatibility,
++# *noconfig* has the same effect as *shared*.)
++#
++# NOTE: As a standard policy, as many modules as can be supported by a
++# platform should be listed below.  The distribution comes with all
++# modules enabled that are supported by most platforms and don't
++# require you to download sources from elsewhere.
++#
++# NOTE: Avoid editing this file directly. Local changes should go into
++# Modules/Setup.local file. To enable all modules for testing, run
++#
++#    sed -n -E 's/^#([a-z_\*].*)$/\1/p' Modules/Setup > Modules/Setup.local
++
++
++# Some special rules to define PYTHONPATH.
++# Edit the definitions below to indicate which options you are using.
++# Don't add any whitespace or comments!
++
++# Directories where library files get installed.
++# DESTLIB is for Python modules; MACHDESTLIB for shared libraries.
++DESTLIB=$(LIBDEST)
++MACHDESTLIB=$(BINLIBDEST)
++
++# NOTE: all the paths are now relative to the prefix that is computed
++# at run time!
++
++# Standard path -- don't edit.
++# No leading colon since this is the first entry.
++# Empty since this is now just the runtime prefix.
++DESTPATH=
++
++# Site specific path components -- should begin with : if non-empty
++SITEPATH=
++
++# Standard path components for test modules
++TESTPATH=
++
++COREPYTHONPATH=$(DESTPATH)$(SITEPATH)$(TESTPATH)
++PYTHONPATH=$(COREPYTHONPATH)
++
++
++# ---
++# Built-in modules required to get a functioning interpreter are listed in
++# Modules/Setup.bootstrap.
++
++# ---
++# The rest of the modules listed in this file are all commented out by
++# default.  Usually they can be detected and built as dynamically
++# loaded modules by setup.py.  If you're on a platform that doesn't
++# support dynamic loading, want to compile modules statically into the
++# Python binary, or need to specify some odd set of compiler switches,
++# you can uncomment the appropriate lines below.
++
++# Uncommenting the following line tells makesetup that all following
++# modules are to be built as shared libraries (see above for more
++# detail; also note that *static* or *disabled* cancels this effect):
++
++#*shared*
++*static*
++
++# Modules that should always be present (POSIX and Windows):
++
++_asyncio _asynciomodule.c
++_bisect _bisectmodule.c
++# _contextvars is now a core built-in compiled from Python/_contextvars.c
++# (upstream d687900f981) and registered via Modules/config.c.in, so it no
++# longer needs a Setup entry.
++_csv _csv.c
++_datetime _datetimemodule.c
++_decimal _decimal/_decimal.c
++_heapq _heapqmodule.c
++_interpchannels _interpchannelsmodule.c
++_interpqueues _interpqueuesmodule.c
++_interpreters _interpretersmodule.c
++_json _json.c
++_lsprof _lsprof.c rotatingtree.c
++_multiprocessing -I$(srcdir)/Modules/_multiprocessing _multiprocessing/multiprocessing.c _multiprocessing/semaphore.c
++_opcode _opcode.c
++_pickle _pickle.c
++_queue _queuemodule.c
++_random _randommodule.c
++_socket socketmodule.c
++_statistics _statisticsmodule.c
++_struct _struct.c
++_typing _typingmodule.c
++_zoneinfo _zoneinfo.c
++array arraymodule.c
++binascii binascii.c
++cmath cmathmodule.c
++math mathmodule.c
++mmap mmapmodule.c
++select selectmodule.c
++_sysconfig _sysconfig.c
++
++# XML
++_elementtree _elementtree.c
++pyexpat pyexpat.c
++
++# hashing builtins - HACL*-backed. Upstream moved blake2 to use the
++# same libHacl_Hash_*.a pattern as sha2 (commit 325e9b8ef40).
++_blake2 blake2module.c -I$(srcdir)/Modules/_hacl/include Modules/_hacl/libHacl_Hash_BLAKE2.a
++_md5 md5module.c -I$(srcdir)/Modules/_hacl/include _hacl/Hacl_Hash_MD5.c -D_BSD_SOURCE -D_DEFAULT_SOURCE
++_sha1 sha1module.c -I$(srcdir)/Modules/_hacl/include _hacl/Hacl_Hash_SHA1.c -D_BSD_SOURCE -D_DEFAULT_SOURCE
++_sha2 sha2module.c -I$(srcdir)/Modules/_hacl/include Modules/_hacl/libHacl_Hash_SHA2.a
++_sha3 sha3module.c -I$(srcdir)/Modules/_hacl/include _hacl/Hacl_Hash_SHA3.c -D_BSD_SOURCE -D_DEFAULT_SOURCE
++_hmac hmacmodule.c -I$(srcdir)/Modules/_hacl/include Modules/_hacl/libHacl_HMAC.a
++
++# New in 3.14: remote-process debugging support (reads another process's
++# memory to reconstruct stack/asyncio state).
++_remote_debugging _remote_debugging_module.c
++
++# text encodings and unicode
++_codecs_cn cjkcodecs/_codecs_cn.c
++_codecs_hk cjkcodecs/_codecs_hk.c
++_codecs_iso2022 cjkcodecs/_codecs_iso2022.c
++_codecs_jp cjkcodecs/_codecs_jp.c
++_codecs_kr cjkcodecs/_codecs_kr.c
++_codecs_tw cjkcodecs/_codecs_tw.c
++_multibytecodec cjkcodecs/multibytecodec.c
++unicodedata unicodedata.c
++
++# Modules with some UNIX dependencies
++
++_posixsubprocess _posixsubprocess.c
++_posixshmem -I$(srcdir)/Modules/_multiprocessing _multiprocessing/posixshmem.c
++fcntl fcntlmodule.c
++grp grpmodule.c
++resource resource.c
++syslog syslogmodule.c
++termios termios.c
++
++# Modules that require external libraries.
++
++_bz2 _bz2module.c -lbz2
++_ctypes _ctypes/_ctypes.c _ctypes/callbacks.c _ctypes/callproc.c _ctypes/stgdict.c _ctypes/cfield.c -ldl -lffi -DHAVE_FFI_PREP_CIF_VAR -DHAVE_FFI_PREP_CLOSURE_LOC -DHAVE_FFI_CLOSURE_ALLOC
++# The _dbm module supports NDBM, GDBM with compat module, and Berkeley DB.
++#_dbm _dbmmodule.c -l:libgdbm_compat.a -DUSE_GDBM_COMPAT
++#_gdbm _gdbmmodule.c -lgdbm
++_lzma _lzmamodule.c -llzma
++_sqlite3 -I$(srcdir)/Modules/_sqlite _sqlite/blob.c _sqlite/connection.c _sqlite/cursor.c _sqlite/microprotocols.c _sqlite/module.c _sqlite/prepare_protocol.c _sqlite/row.c _sqlite/statement.c _sqlite/util.c -lsqlite3 -DMODULE_NAME='"sqlite3"' -DSQLITE_ENABLE_COLUMN_METADATA
++# macOS SDK ships <uuid/uuid.h> and libSystem provides uuid_generate*, so we
++# don't need libuuid (util-linux) here. The -DHAVE_UUID_UUID_H picks the
++# right header branch in _uuidmodule.c without having to regen pyconfig.h.
++_uuid _uuidmodule.c -DHAVE_UUID_UUID_H
++zlib  zlibmodule.c -lz
++# zstd - libzstd.a is built by build.mac.sh and is also what mp_embed
++# decompresses its embedded blob with. Wiring _zstd here also guarantees
++# libzstd is on the final link line so mp_embed's ZSTD_* references resolve.
++_zstd _zstd/_zstdmodule.c _zstd/compressor.c _zstd/decompressor.c _zstd/zstddict.c -I$(srcdir)/Modules/_zstd -lzstd
++
++# build.mac.sh passes --without-readline to configure, so the readline
++# module is intentionally not built (matches Linux/Setup).
++#readline readline.c -leditline -DWITH_EDITLINE
++
++# OpenSSL bindings
++#_ssl _ssl.c $(OPENSSL_INCLUDES) $(OPENSSL_LDFLAGS) $(OPENSSL_LIBS)
++#_hashlib _hashopenssl.c $(OPENSSL_INCLUDES) $(OPENSSL_LDFLAGS) -lcrypto
++
++# To statically link OpenSSL:
++_ssl _ssl.c $(OPENSSL_INCLUDES) $(OPENSSL_LDFLAGS) -lssl -lcrypto
++_hashlib _hashopenssl.c $(OPENSSL_INCLUDES) $(OPENSSL_LDFLAGS) -lcrypto
++
++# The _tkinter module.
++#
++# The command for _tkinter is long and site specific.  Please
++# uncomment and/or edit those parts as indicated.  If you don't have a
++# specific extension (e.g. Tix or BLT), leave the corresponding line
++# commented out.  (Leave the trailing backslashes in!  If you
++# experience strange errors, you may want to join all uncommented
++# lines and remove the backslashes -- the backslash interpretation is
++# done by the shell's "read" command and it may not be implemented on
++# every system.
++
++# *** Always uncomment this (leave the leading underscore in!):
++_tkinter _tkinter.c tkappinit.c -DWITH_APPINIT $(TCLTK_INCLUDES) $(TCLTK_LIBS) -ltk8.6 -ltcl8.6 -framework Cocoa -framework Carbon -framework IOKit -framework QuartzCore -framework CoreServices -framework CoreFoundation -framework ApplicationServices -framework UniformTypeIdentifiers
++
++# ncursesw wide-char support. _XOPEN_SOURCE_EXTENDED=1 is what exposes
++# wget_wch/mvwget_wch/wins_wstr/etc. that _cursesmodule.c uses
++# (upstream adds it via CURSES_CFLAGS in configure.ac).
++_curses _cursesmodule.c -D_XOPEN_SOURCE_EXTENDED=1 -lncursesw
++_curses_panel _curses_panel.c -D_XOPEN_SOURCE_EXTENDED=1 -lpanelw -lncursesw
++
++# macOS specific module, needs SystemConfiguration and CoreFoundation framework
++_scproxy _scproxy.c
++
++# Examples
++
++#xx xxmodule.c
++#xxlimited xxlimited.c
++#xxlimited_35 xxlimited_35.c
++#xxsubtype xxsubtype.c
++
++# Testing
++
++#_xxtestfuzz _xxtestfuzz/_xxtestfuzz.c _xxtestfuzz/fuzzer.c
++#_testbuffer _testbuffer.c
++#_testinternalcapi _testinternalcapi.c
++
++# Some testing modules MUST be built as shared libraries.
++
++#*shared*
++#_ctypes_test _ctypes/_ctypes_test.c
++#_testcapi _testcapimodule.c
++#_testimportmultiple _testimportmultiple.c
++#_testmultiphase _testmultiphase.c
++#_testexternalinspection _testexternalinspection.c
++#_testsinglephase _testsinglephase.c
++
++# ---
++# Uncommenting the following line tells makesetup that all following modules
++# are not built (see above for more detail).
++#
++*disabled*
++
++_xxsubinterpreters
++audioop
++_testcapi
++_testbuffer
++_testmultiphase
++_xxtestfuzz
++_testimportmultiple
++_testexternalinspection
++_testsinglephase
++_dbm
++nis
++_ctypes_test
++ossaudiodev
++xxlimited
++-lcrypto
++-lssl
++-ltk8.6
++-lz
++_testclinic
++_testclinic_limited
++_testinternalcapi
++_testlimitedcapi
++xxlimited_35
++xxsubtype
++_gdbm
++readline
++#_lzma
++#
++# _sqlite3 _tkinter _curses pyexpat
++# _codecs_jp _codecs_kr _codecs_tw unicodedata
+diff --git a/Modules/Setup.stdlib.in b/Modules/Setup.stdlib.in
+index 8495235..21a17d1 100644
+--- a/Modules/Setup.stdlib.in
++++ b/Modules/Setup.stdlib.in
+@@ -1,192 +1,6 @@
+ # -*- makefile -*-
+-#
+-# This file is autogenerated from Modules/Setup.stdlib.in.
+-#
+-
+-# The file is not used by default yet. For testing do:
+-#
+-#     ln -sfr Modules/Setup.stdlib Modules/Setup.local
+-#
+-
+-# * @MODULE_{NAME}_TRUE@ is removed when configure detects all build
+-#   dependencies for a module. Otherwise the template variable is replaced
+-#   by a comment "#" and the module is skipped.
+-# * Module lines without any compiler and linker flags automatically use
+-#   $(MODULE_{NAME}_CFLAGS) and $(MODULE_{NAME}_LDFLAGS). These flags are
+-#   generated by PY_STDLIB_MOD macro.
+-# * All source files automatically depend on $(PYTHON_HEADERS) and
+-#   $(MODULE_{NAME}_DEPS).
+-# * ${NAME}$(EXT_SUFFIX) rules automatically depend on $(MODULE_{NAME}_LDEPS),
+-#   thus $(MODULE_{NAME}_LDEPS) must only contain Makefile rule names. To pass
+-#   specific values to the linker, use $(MODULE_{NAME}_LDFLAGS) instead.
+-#
+-# See Modules/Setup and Modules/makesetup
+-#
+-
+-
+-# Build modules statically or as shared extensions
+-# *shared* / *static*
++# Empty stub. The real module list comes from Modules/Setup.macos
++# (copied to Modules/Setup by build.mac.sh) or Modules/Setup.linux.
++# This file exists only so configure's AC_CONFIG_FILES for
++# Modules/Setup.stdlib can find a template; it's not used afterwards.
+ *@MODULE_BUILDTYPE@*
+-
+-
+-############################################################################
+-# Modules that should always be present (POSIX and Windows):
+-@MODULE_ARRAY_TRUE@array arraymodule.c
+-@MODULE__ASYNCIO_TRUE@_asyncio _asynciomodule.c
+-@MODULE__BISECT_TRUE@_bisect _bisectmodule.c
+-@MODULE__CSV_TRUE@_csv _csv.c
+-@MODULE__HEAPQ_TRUE@_heapq _heapqmodule.c
+-@MODULE__JSON_TRUE@_json _json.c
+-@MODULE__LSPROF_TRUE@_lsprof _lsprof.c rotatingtree.c
+-@MODULE__PICKLE_TRUE@_pickle _pickle.c
+-@MODULE__QUEUE_TRUE@_queue _queuemodule.c
+-@MODULE__RANDOM_TRUE@_random _randommodule.c
+-@MODULE__REMOTE_DEBUGGING_TRUE@_remote_debugging _remote_debugging_module.c
+-@MODULE__STRUCT_TRUE@_struct _struct.c
+-
+-# build supports subinterpreters
+-@MODULE__INTERPRETERS_TRUE@_interpreters _interpretersmodule.c
+-@MODULE__INTERPCHANNELS_TRUE@_interpchannels _interpchannelsmodule.c
+-@MODULE__INTERPQUEUES_TRUE@_interpqueues _interpqueuesmodule.c
+-
+-@MODULE__ZONEINFO_TRUE@_zoneinfo _zoneinfo.c
+-
+-# needs libm
+-@MODULE_MATH_TRUE@math mathmodule.c
+-@MODULE_CMATH_TRUE@cmath cmathmodule.c
+-@MODULE__STATISTICS_TRUE@_statistics _statisticsmodule.c
+-
+-# _decimal uses libmpdec
+-# either static libmpdec.a from Modules/_decimal/libmpdec or libmpdec.so
+-# with ./configure --with-system-libmpdec
+-@MODULE__DECIMAL_TRUE@_decimal _decimal/_decimal.c
+-
+-# compression libs and binascii (optional CRC32 from zlib)
+-# bindings need -lbz2, -llzma, -lzstd, or -lz, respectively
+-@MODULE_BINASCII_TRUE@binascii binascii.c
+-@MODULE__BZ2_TRUE@_bz2 _bz2module.c
+-@MODULE__LZMA_TRUE@_lzma _lzmamodule.c
+-@MODULE__ZSTD_TRUE@_zstd _zstd/_zstdmodule.c _zstd/zstddict.c _zstd/compressor.c _zstd/decompressor.c
+-@MODULE_ZLIB_TRUE@zlib zlibmodule.c
+-
+-# dbm/gdbm
+-# dbm needs either libndbm, libgdbm_compat, or libdb 5.x
+-@MODULE__DBM_TRUE@_dbm _dbmmodule.c
+-# gdbm module needs -lgdbm
+-@MODULE__GDBM_TRUE@_gdbm _gdbmmodule.c
+-
+-# needs -lreadline or -ledit, sometimes termcap, termlib, or tinfo
+-@MODULE_READLINE_TRUE@readline readline.c
+-
+-############################################################################
+-# HACL*-based Cryptographic Primitives
+-#
+-# Since the compilation of the built-in cryptographic modules depends
+-# on whether we are building on WASI or not, rules will be explicitly
+-# written. In the future, it should be preferrable to be able to setup
+-# the relevant bits here instead of in Makefile.pre.in or configure.ac.
+-
+-# Hash functions can be disabled with --without-builtin-hashlib-hashes.
+-@MODULE__MD5_TRUE@_md5 md5module.c
+-@MODULE__SHA1_TRUE@_sha1 sha1module.c
+-@MODULE__SHA2_TRUE@_sha2 sha2module.c
+-@MODULE__SHA3_TRUE@_sha3 sha3module.c
+-@MODULE__BLAKE2_TRUE@_blake2 blake2module.c
+-
+-# Since HMAC is always supported, the HACL* implementation modules must
+-# be built unconditionally.
+-@MODULE__HMAC_TRUE@_hmac hmacmodule.c
+-
+-############################################################################
+-# XML and text
+-
+-# pyexpat module uses libexpat
+-# either static libexpat.a from Modules/expat or libexpat.so with
+-# ./configure --with-system-expat
+-@MODULE_PYEXPAT_TRUE@pyexpat pyexpat.c
+-
+-# _elementtree libexpat via CAPI hook in pyexpat.
+-@MODULE__ELEMENTTREE_TRUE@_elementtree _elementtree.c
+-
+-@MODULE__CODECS_CN_TRUE@_codecs_cn cjkcodecs/_codecs_cn.c
+-@MODULE__CODECS_HK_TRUE@_codecs_hk cjkcodecs/_codecs_hk.c
+-@MODULE__CODECS_ISO2022_TRUE@_codecs_iso2022 cjkcodecs/_codecs_iso2022.c
+-@MODULE__CODECS_JP_TRUE@_codecs_jp cjkcodecs/_codecs_jp.c
+-@MODULE__CODECS_KR_TRUE@_codecs_kr cjkcodecs/_codecs_kr.c
+-@MODULE__CODECS_TW_TRUE@_codecs_tw cjkcodecs/_codecs_tw.c
+-@MODULE__MULTIBYTECODEC_TRUE@_multibytecodec cjkcodecs/multibytecodec.c
+-@MODULE_UNICODEDATA_TRUE@unicodedata unicodedata.c
+-
+-############################################################################
+-# Modules with some UNIX dependencies
+-#
+-
+-@MODULE_FCNTL_TRUE@fcntl fcntlmodule.c
+-@MODULE_GRP_TRUE@grp grpmodule.c
+-@MODULE_MMAP_TRUE@mmap mmapmodule.c
+-# needs sys/soundcard.h or linux/soundcard.h (Linux, FreeBSD)
+-@MODULE__POSIXSUBPROCESS_TRUE@_posixsubprocess _posixsubprocess.c
+-@MODULE_RESOURCE_TRUE@resource resource.c
+-@MODULE_SELECT_TRUE@select selectmodule.c
+-@MODULE__SOCKET_TRUE@_socket socketmodule.c
+-@MODULE_SYSLOG_TRUE@syslog syslogmodule.c
+-@MODULE_TERMIOS_TRUE@termios termios.c
+-
+-# multiprocessing
+-@MODULE__POSIXSHMEM_TRUE@_posixshmem _multiprocessing/posixshmem.c
+-@MODULE__MULTIPROCESSING_TRUE@_multiprocessing _multiprocessing/multiprocessing.c _multiprocessing/semaphore.c
+-
+-
+-############################################################################
+-# Modules with third party dependencies
+-#
+-
+-# needs -lffi and -ldl
+-@MODULE__CTYPES_TRUE@_ctypes _ctypes/_ctypes.c _ctypes/callbacks.c _ctypes/callproc.c _ctypes/stgdict.c _ctypes/cfield.c @MODULE__CTYPES_MALLOC_CLOSURE@
+-
+-# needs -lncurses[w], sometimes -ltermcap/tinfo
+-@MODULE__CURSES_TRUE@_curses _cursesmodule.c
+-# needs -lncurses[w] and -lpanel[w]
+-@MODULE__CURSES_PANEL_TRUE@_curses_panel _curses_panel.c
+-
+-@MODULE__SQLITE3_TRUE@_sqlite3 _sqlite/blob.c _sqlite/connection.c _sqlite/cursor.c _sqlite/microprotocols.c _sqlite/module.c _sqlite/prepare_protocol.c _sqlite/row.c _sqlite/statement.c _sqlite/util.c
+-
+-# needs -lssl and -lcrypt
+-@MODULE__SSL_TRUE@_ssl _ssl.c
+-# needs -lcrypt
+-@MODULE__HASHLIB_TRUE@_hashlib _hashopenssl.c
+-
+-# Linux: -luuid, BSD/AIX: libc's uuid_create()
+-@MODULE__UUID_TRUE@_uuid _uuidmodule.c
+-
+-@MODULE__TKINTER_TRUE@_tkinter _tkinter.c tkappinit.c
+-
+-############################################################################
+-# macOS specific modules
+-
+-# _scproxy needs SystemConfiguration and CoreFoundation framework
+-@MODULE__SCPROXY_TRUE@_scproxy _scproxy.c
+-
+-
+-############################################################################
+-# Test modules
+-
+-@MODULE_XXSUBTYPE_TRUE@xxsubtype xxsubtype.c
+-@MODULE__XXTESTFUZZ_TRUE@_xxtestfuzz _xxtestfuzz/_xxtestfuzz.c _xxtestfuzz/fuzzer.c
+-@MODULE__TESTBUFFER_TRUE@_testbuffer _testbuffer.c
+-@MODULE__TESTINTERNALCAPI_TRUE@_testinternalcapi _testinternalcapi.c _testinternalcapi/test_lock.c _testinternalcapi/pytime.c _testinternalcapi/set.c _testinternalcapi/test_critical_sections.c _testinternalcapi/complex.c
+-@MODULE__TESTCAPI_TRUE@_testcapi _testcapimodule.c _testcapi/vectorcall.c _testcapi/heaptype.c _testcapi/abstract.c _testcapi/unicode.c _testcapi/dict.c _testcapi/set.c _testcapi/list.c _testcapi/tuple.c _testcapi/getargs.c _testcapi/datetime.c _testcapi/docstring.c _testcapi/mem.c _testcapi/watchers.c _testcapi/long.c _testcapi/float.c _testcapi/complex.c _testcapi/numbers.c _testcapi/structmember.c _testcapi/exceptions.c _testcapi/code.c _testcapi/buffer.c _testcapi/pyatomic.c _testcapi/run.c _testcapi/file.c _testcapi/codec.c _testcapi/immortal.c _testcapi/gc.c _testcapi/hash.c _testcapi/time.c _testcapi/bytes.c _testcapi/object.c _testcapi/monitoring.c _testcapi/config.c _testcapi/import.c _testcapi/frame.c _testcapi/type.c _testcapi/function.c _testcapi/weakref.c
+-@MODULE__TESTLIMITEDCAPI_TRUE@_testlimitedcapi _testlimitedcapi.c _testlimitedcapi/abstract.c _testlimitedcapi/bytearray.c _testlimitedcapi/bytes.c _testlimitedcapi/capsule.c _testlimitedcapi/codec.c _testlimitedcapi/complex.c _testlimitedcapi/dict.c _testlimitedcapi/eval.c _testlimitedcapi/float.c _testlimitedcapi/heaptype_relative.c _testlimitedcapi/import.c _testlimitedcapi/list.c _testlimitedcapi/long.c _testlimitedcapi/object.c _testlimitedcapi/pyos.c _testlimitedcapi/set.c _testlimitedcapi/slice.c _testlimitedcapi/sys.c _testlimitedcapi/tuple.c _testlimitedcapi/unicode.c _testlimitedcapi/vectorcall_limited.c _testlimitedcapi/version.c _testlimitedcapi/file.c _testlimitedcapi/weakref.c _testlimitedcapi/run.c
+-@MODULE__TESTCLINIC_TRUE@_testclinic _testclinic.c
+-@MODULE__TESTCLINIC_LIMITED_TRUE@_testclinic_limited _testclinic_limited.c
+-
+-# Some testing modules MUST be built as shared libraries.
+-*shared*
+-@MODULE__TESTIMPORTMULTIPLE_TRUE@_testimportmultiple _testimportmultiple.c
+-@MODULE__TESTMULTIPHASE_TRUE@_testmultiphase _testmultiphase.c
+-@MODULE__TESTSINGLEPHASE_TRUE@_testsinglephase _testsinglephase.c
+-@MODULE__CTYPES_TEST_TRUE@_ctypes_test _ctypes/_ctypes_test.c
+-
+-# Limited API template modules; must be built as shared modules.
+-@MODULE_XXLIMITED_TRUE@xxlimited xxlimited.c
+-@MODULE_XXLIMITED_35_TRUE@xxlimited_35 xxlimited_35.c
+diff --git a/Modules/_decimal/_decimal.c b/Modules/_decimal/_decimal.c
+index bead9b9..b1e669d 100644
+--- a/Modules/_decimal/_decimal.c
++++ b/Modules/_decimal/_decimal.c
+@@ -986,7 +986,7 @@ context_setemax(PyObject *self, PyObject *value, void *Py_UNUSED(closure))
+     return 0;
+ }
+ 
+-#ifdef CONFIG_32
++#if defined(MPD_CONFIG_32) || defined(CONFIG_32)
+ static PyObject *
+ context_unsafe_setprec(PyObject *self, PyObject *value)
+ {
+@@ -2294,7 +2294,7 @@ Py_LOCAL_INLINE(void)
+ _dec_settriple(PyObject *dec, uint8_t sign, uint32_t v, mpd_ssize_t exp)
+ {
+ 
+-#ifdef CONFIG_64
++#if defined(MPD_CONFIG_64) || defined(CONFIG_64)
+     MPD(dec)->data[0] = v;
+     MPD(dec)->len = 1;
+ #else
+@@ -4895,7 +4895,7 @@ dec_floor(PyObject *self, PyObject *Py_UNUSED(dummy))
+ static Py_hash_t
+ _dec_hash(PyDecObject *v)
+ {
+-#if defined(CONFIG_64) && _PyHASH_BITS == 61
++#if (defined(MPD_CONFIG_64) || defined(CONFIG_64)) && _PyHASH_BITS == 61
+     /* 2**61 - 1 */
+     mpd_uint_t p_data[1] = {2305843009213693951ULL};
+     mpd_t p = {MPD_POS|MPD_STATIC|MPD_CONST_DATA, 0, 19, 1, 1, p_data};
+@@ -4903,7 +4903,7 @@ _dec_hash(PyDecObject *v)
+     mpd_uint_t inv10_p_data[1] = {2075258708292324556ULL};
+     mpd_t inv10_p = {MPD_POS|MPD_STATIC|MPD_CONST_DATA,
+                      0, 19, 1, 1, inv10_p_data};
+-#elif defined(CONFIG_32) && _PyHASH_BITS == 31
++#elif (defined(MPD_CONFIG_32) || defined(CONFIG_32)) && _PyHASH_BITS == 31
+     /* 2**31 - 1 */
+     mpd_uint_t p_data[2] = {147483647UL, 2};
+     mpd_t p = {MPD_POS|MPD_STATIC|MPD_CONST_DATA, 0, 10, 2, 2, p_data};
+@@ -5852,7 +5852,7 @@ static PyMethodDef context_methods [] =
+   { "clear_flags", context_clear_flags, METH_NOARGS, doc_ctx_clear_flags },
+   { "clear_traps", context_clear_traps, METH_NOARGS, doc_ctx_clear_traps },
+ 
+-#ifdef CONFIG_32
++#if defined(MPD_CONFIG_32) || defined(CONFIG_32)
+   /* Unsafe set functions with relaxed range checks */
+   { "_unsafe_setprec", context_unsafe_setprec, METH_O, NULL },
+   { "_unsafe_setemin", context_unsafe_setemin, METH_O, NULL },
+diff --git a/Modules/_tkinter.c b/Modules/_tkinter.c
+index 9b13c7a..746b29b 100644
+--- a/Modules/_tkinter.c
++++ b/Modules/_tkinter.c
+@@ -48,6 +48,8 @@ Copyright (C) 1994 Steen Lumholt.
+    Tcl are empty.  */
+ #define TCL_THREADS
+ 
++#define STATIC_BUILD
++
+ #ifdef TK_FRAMEWORK
+ #  include <Tcl/tcl.h>
+ #  include <Tk/tk.h>
+@@ -60,6 +62,8 @@ Copyright (C) 1994 Steen Lumholt.
+ #  include <tkPlatDecls.h>
+ #endif
+ 
++#undef STATIC_BUILD
++
+ #include "tkinter.h"
+ 
+ #if TK_HEX_VERSION < 0x0805020c
+diff --git a/Modules/makesetup b/Modules/makesetup
+index 9205cec..7d42157 100755
+--- a/Modules/makesetup
++++ b/Modules/makesetup
+@@ -125,7 +125,7 @@ sed -e 's/[ 	]*#.*//' -e '/^[ 	]*$/d' |
+ 
+ 		# Output DEFS in reverse order so first definition overrides
+ 		case $line in
+-		*=*)	DEFS="$line$NL$DEFS"; continue;;
++		*=*)	if [[ $line != *" "* ]]; then DEFS="$line$NL$DEFS"; continue; fi;;
+ 		'include '*)	DEFS="$line$NL$DEFS"; continue;;
+ 		'*noobjects*')
+ 			case $noobjects in
+diff --git a/Modules/overlapped.c b/Modules/overlapped.c
+index bf29afa..9763dcd 100644
+--- a/Modules/overlapped.c
++++ b/Modules/overlapped.c
+@@ -34,6 +34,9 @@
+ 
+ #define T_HANDLE T_POINTER
+ 
++// For Static Linking. Fixes a collision with _winapi.c
++#define OverlappedType _overlapped_OverlappedType
++
+ /*[python input]
+ class pointer_converter(CConverter):
+     format_unit = '"F_POINTER"'
+diff --git a/Modules/tkappinit.c b/Modules/tkappinit.c
+index 1075ccf..438d59c 100644
+--- a/Modules/tkappinit.c
++++ b/Modules/tkappinit.c
+@@ -13,8 +13,10 @@
+  */
+ 
+ #include <string.h>
++#define STATIC_BUILD
+ #include <tcl.h>
+ #include <tk.h>
++#undef STATIC_BUILD
+ 
+ #include "tkinter.h"
+ 
+@@ -43,7 +45,7 @@ Tcl_AppInit(Tcl_Interp *interp)
+ 
+     Tk_MainWindow(interp);
+ 
+-#ifdef WITH_PIL /* 0.2b5 and later -- not yet released as of May 14 */
++#ifdef WITH_PIL_ /* 0.2b5 and later -- not yet released as of May 14 */
+     {
+         extern void TkImaging_Init(Tcl_Interp *);
+         TkImaging_Init(interp);
+@@ -52,7 +54,7 @@ Tcl_AppInit(Tcl_Interp *interp)
+     }
+ #endif
+ 
+-#ifdef WITH_PIL_OLD /* 0.2b4 and earlier */
++#ifdef WITH_PIL_OLD_ /* 0.2b4 and earlier */
+     {
+         extern void TkImaging_Init(void);
+         /* XXX TkImaging_Init() doesn't have the right prototype */
+diff --git a/PC/dl_nt.c b/PC/dl_nt.c
+deleted file mode 100644
+index 7f17ee1..0000000
+--- a/PC/dl_nt.c
++++ /dev/null
+@@ -1,36 +0,0 @@
+-/*
+-
+-Entry point for the Windows NT DLL.
+-
+-About the only reason for having this, is so initall() can automatically
+-be called, removing that burden (and possible source of frustration if
+-forgotten) from the programmer.
+-
+-*/
+-
+-#include "Python.h"
+-#include "windows.h"
+-
+-#ifdef Py_ENABLE_SHARED
+-
+-// Python Globals
+-HMODULE PyWin_DLLhModule = NULL;
+-const char *PyWin_DLLVersionString = MS_DLL_ID;
+-
+-BOOL    WINAPI  DllMain (HANDLE hInst,
+-                                                ULONG ul_reason_for_call,
+-                                                LPVOID lpReserved)
+-{
+-    switch (ul_reason_for_call)
+-    {
+-        case DLL_PROCESS_ATTACH:
+-            PyWin_DLLhModule = hInst;
+-            break;
+-
+-        case DLL_PROCESS_DETACH:
+-            break;
+-    }
+-    return TRUE;
+-}
+-
+-#endif /* Py_ENABLE_SHARED */
+diff --git a/PC/pyconfig.h b/PC/pyconfig.h
+index bb0c896..e437a6c 100644
+--- a/PC/pyconfig.h
++++ b/PC/pyconfig.h
+@@ -556,7 +556,7 @@ Py_NO_ENABLE_SHARED to find out.  Also support MS_NO_COREDLL for b/w compat */
+ /* #define HAVE_CLOCK */
+ 
+ /* Define when any dynamic module loading is enabled */
+-#define HAVE_DYNAMIC_LOADING
++//#define HAVE_DYNAMIC_LOADING
+ 
+ /* Define if you have ftime.  */
+ #define HAVE_FTIME
+diff --git a/Programs/python.c b/Programs/python.c
+index 84148f7..d814038 100644
+--- a/Programs/python.c
++++ b/Programs/python.c
+@@ -2,16 +2,23 @@
+ 
+ #include "Python.h"
+ 
++
+ #ifdef MS_WINDOWS
+ int
+ wmain(int argc, wchar_t **argv)
+ {
++    if (argc && argv)
++        Py_SetProgramName(argv[0]);
++
++    Py_InitStaticModules();
++
+     return Py_Main(argc, argv);
+ }
+ #else
+ int
+ main(int argc, char **argv)
+ {
++    Py_InitStaticModules();
+     return Py_BytesMain(argc, argv);
+ }
+ #endif
+diff --git a/Python/dynload_win.c b/Python/dynload_win.c
+deleted file mode 100644
+index 6324063..0000000
+--- a/Python/dynload_win.c
++++ /dev/null
+@@ -1,329 +0,0 @@
+-
+-/* Support for dynamic loading of extension modules */
+-
+-#include "Python.h"
+-#include "pycore_fileutils.h"     // _Py_add_relfile()
+-#include "pycore_importdl.h"      // dl_funcptr
+-#include "pycore_interp.h"        // _PyInterpreterState_GetConfig()
+-#include "pycore_pystate.h"       // _PyInterpreterState_GET()
+-
+-#include "patchlevel.h"           // PY_MAJOR_VERSION
+-#include <windows.h>
+-
+-const char *_PyImport_DynLoadFiletab[] = {
+-    PYD_TAGGED_SUFFIX,
+-    PYD_UNTAGGED_SUFFIX,
+-    NULL
+-};
+-
+-/* Function to return the name of the "python" DLL that the supplied module
+-   directly imports.  Looks through the list of imported modules and
+-   returns the first entry that starts with "python" (case sensitive) and
+-   is followed by nothing but numbers until the separator (period).
+-
+-   Returns a pointer to the import name, or NULL if no matching name was
+-   located.
+-
+-   This function parses through the PE header for the module as loaded in
+-   memory by the system loader.  The PE header is accessed as documented by
+-   Microsoft in the MSDN PE and COFF specification (2/99), and handles
+-   both PE32 and PE32+.  It only worries about the direct import table and
+-   not the delay load import table since it's unlikely an extension is
+-   going to be delay loading Python (after all, it's already loaded).
+-
+-   If any magic values are not found (e.g., the PE header or optional
+-   header magic), then this function simply returns NULL. */
+-
+-#define DWORD_AT(mem) (*(DWORD *)(mem))
+-#define WORD_AT(mem)  (*(WORD *)(mem))
+-
+-static char *GetPythonImport (HINSTANCE hModule)
+-{
+-    unsigned char *dllbase, *import_data, *import_name;
+-    DWORD pe_offset, opt_offset;
+-    WORD opt_magic;
+-    int num_dict_off, import_off;
+-
+-    /* Safety check input */
+-    if (hModule == NULL) {
+-        return NULL;
+-    }
+-
+-    /* Module instance is also the base load address.  First portion of
+-       memory is the MS-DOS loader, which holds the offset to the PE
+-       header (from the load base) at 0x3C */
+-    dllbase = (unsigned char *)hModule;
+-    pe_offset = DWORD_AT(dllbase + 0x3C);
+-
+-    /* The PE signature must be "PE\0\0" */
+-    if (memcmp(dllbase+pe_offset,"PE\0\0",4)) {
+-        return NULL;
+-    }
+-
+-    /* Following the PE signature is the standard COFF header (20
+-       bytes) and then the optional header.  The optional header starts
+-       with a magic value of 0x10B for PE32 or 0x20B for PE32+ (PE32+
+-       uses 64-bits for some fields).  It might also be 0x107 for a ROM
+-       image, but we don't process that here.
+-
+-       The optional header ends with a data dictionary that directly
+-       points to certain types of data, among them the import entries
+-       (in the second table entry). Based on the header type, we
+-       determine offsets for the data dictionary count and the entry
+-       within the dictionary pointing to the imports. */
+-
+-    opt_offset = pe_offset + 4 + 20;
+-    opt_magic = WORD_AT(dllbase+opt_offset);
+-    if (opt_magic == 0x10B) {
+-        /* PE32 */
+-        num_dict_off = 92;
+-        import_off   = 104;
+-    } else if (opt_magic == 0x20B) {
+-        /* PE32+ */
+-        num_dict_off = 108;
+-        import_off   = 120;
+-    } else {
+-        /* Unsupported */
+-        return NULL;
+-    }
+-
+-    /* Now if an import table exists, offset to it and walk the list of
+-       imports.  The import table is an array (ending when an entry has
+-       empty values) of structures (20 bytes each), which contains (at
+-       offset 12) a relative address (to the module base) at which a
+-       string constant holding the import name is located. */
+-
+-    if (DWORD_AT(dllbase + opt_offset + num_dict_off) >= 2) {
+-        /* We have at least 2 tables - the import table is the second
+-           one.  But still it may be that the table size is zero */
+-        if (0 == DWORD_AT(dllbase + opt_offset + import_off + sizeof(DWORD)))
+-            return NULL;
+-        import_data = dllbase + DWORD_AT(dllbase +
+-                                         opt_offset +
+-                                         import_off);
+-        while (DWORD_AT(import_data)) {
+-            import_name = dllbase + DWORD_AT(import_data+12);
+-            if (strlen(import_name) >= 6 &&
+-                !strncmp(import_name,"python",6)) {
+-                char *pch;
+-
+-                /* Don't claim that python3.dll is a Python DLL. */
+-#ifdef _DEBUG
+-                if (strcmp(import_name, "python3_d.dll") == 0) {
+-#else
+-                if (strcmp(import_name, "python3.dll") == 0) {
+-#endif
+-                    import_data += 20;
+-                    continue;
+-                }
+-
+-                /* Ensure python prefix is followed only
+-                   by numbers to the end of the basename */
+-                pch = import_name + 6;
+-#ifdef _DEBUG
+-                while (*pch && pch[0] != '_' && pch[1] != 'd' && pch[2] != '.') {
+-#else
+-                while (*pch && *pch != '.') {
+-#endif
+-                    if (*pch >= '0' && *pch <= '9') {
+-                        pch++;
+-                    } else {
+-                        pch = NULL;
+-                        break;
+-                    }
+-                }
+-
+-                if (pch) {
+-                    /* Found it - return the name */
+-                    return import_name;
+-                }
+-            }
+-            import_data += 20;
+-        }
+-    }
+-
+-    return NULL;
+-}
+-
+-#ifdef Py_ENABLE_SHARED
+-/* Load python3.dll before loading any extension module that might refer
+-   to it. That way, we can be sure that always the python3.dll corresponding
+-   to this python DLL is loaded, not a python3.dll that might be on the path
+-   by chance.
+-   Return whether the DLL was found.
+-*/
+-extern HMODULE PyWin_DLLhModule;
+-static int
+-_Py_CheckPython3(void)
+-{
+-    static int python3_checked = 0;
+-    static HANDLE hPython3;
+-    #define MAXPATHLEN 512
+-    wchar_t py3path[MAXPATHLEN+1];
+-    if (python3_checked) {
+-        return hPython3 != NULL;
+-    }
+-    python3_checked = 1;
+-
+-    /* If there is a python3.dll next to the python3y.dll,
+-       use that DLL */
+-    if (PyWin_DLLhModule && GetModuleFileNameW(PyWin_DLLhModule, py3path, MAXPATHLEN)) {
+-        wchar_t *p = wcsrchr(py3path, L'\\');
+-        if (p) {
+-            wcscpy(p + 1, PY3_DLLNAME);
+-            hPython3 = LoadLibraryExW(py3path, NULL, LOAD_LIBRARY_SEARCH_DEFAULT_DIRS);
+-            if (hPython3 != NULL) {
+-                return 1;
+-            }
+-        }
+-    }
+-
+-    /* If we can locate python3.dll in our application dir,
+-       use that DLL */
+-    hPython3 = LoadLibraryExW(PY3_DLLNAME, NULL, LOAD_LIBRARY_SEARCH_APPLICATION_DIR);
+-    if (hPython3 != NULL) {
+-        return 1;
+-    }
+-
+-    /* For back-compat, also search {sys.prefix}\DLLs, though
+-       that has not been a normal install layout for a while */
+-    PyInterpreterState *interp = _PyInterpreterState_GET();
+-    PyConfig *config = (PyConfig*)_PyInterpreterState_GetConfig(interp);
+-    assert(config->prefix);
+-    if (config->prefix) {
+-        wcscpy_s(py3path, MAXPATHLEN, config->prefix);
+-        if (py3path[0] && _Py_add_relfile(py3path, L"DLLs\\" PY3_DLLNAME, MAXPATHLEN) >= 0) {
+-            hPython3 = LoadLibraryExW(py3path, NULL, LOAD_LIBRARY_SEARCH_DEFAULT_DIRS);
+-        }
+-    }
+-    return hPython3 != NULL;
+-    #undef MAXPATHLEN
+-}
+-#endif /* Py_ENABLE_SHARED */
+-
+-dl_funcptr _PyImport_FindSharedFuncptrWindows(const char *prefix,
+-                                              const char *shortname,
+-                                              PyObject *pathname, FILE *fp)
+-{
+-    dl_funcptr p;
+-    char funcname[258], *import_python;
+-
+-#ifdef Py_ENABLE_SHARED
+-    _Py_CheckPython3();
+-#endif /* Py_ENABLE_SHARED */
+-
+-    wchar_t *wpathname = PyUnicode_AsWideCharString(pathname, NULL);
+-    if (wpathname == NULL)
+-        return NULL;
+-
+-    PyOS_snprintf(funcname, sizeof(funcname), "%.20s_%.200s", prefix, shortname);
+-
+-    {
+-        HINSTANCE hDLL = NULL;
+-#ifdef MS_WINDOWS_DESKTOP
+-        unsigned int old_mode;
+-
+-        /* Don't display a message box when Python can't load a DLL */
+-        old_mode = SetErrorMode(SEM_FAILCRITICALERRORS);
+-#endif
+-
+-        /* bpo-36085: We use LoadLibraryEx with restricted search paths
+-           to avoid DLL preloading attacks and enable use of the
+-           AddDllDirectory function. We add SEARCH_DLL_LOAD_DIR to
+-           ensure DLLs adjacent to the PYD are preferred. */
+-        Py_BEGIN_ALLOW_THREADS
+-        hDLL = LoadLibraryExW(wpathname, NULL,
+-                              LOAD_LIBRARY_SEARCH_DEFAULT_DIRS |
+-                              LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR);
+-        Py_END_ALLOW_THREADS
+-        PyMem_Free(wpathname);
+-
+-#ifdef MS_WINDOWS_DESKTOP
+-        /* restore old error mode settings */
+-        SetErrorMode(old_mode);
+-#endif
+-
+-        if (hDLL==NULL){
+-            PyObject *message;
+-            unsigned int errorCode;
+-
+-            /* Get an error string from Win32 error code */
+-            wchar_t theInfo[256]; /* Pointer to error text
+-                                  from system */
+-            int theLength; /* Length of error text */
+-
+-            errorCode = GetLastError();
+-
+-            theLength = FormatMessageW(
+-                FORMAT_MESSAGE_FROM_SYSTEM |
+-                FORMAT_MESSAGE_IGNORE_INSERTS, /* flags */
+-                NULL, /* message source */
+-                errorCode, /* the message (error) ID */
+-                MAKELANGID(LANG_NEUTRAL,
+-                           SUBLANG_DEFAULT),
+-                           /* Default language */
+-                theInfo, /* the buffer */
+-                sizeof(theInfo) / sizeof(wchar_t), /* size in wchars */
+-                NULL); /* no additional format args. */
+-
+-            /* Problem: could not get the error message.
+-               This should not happen if called correctly. */
+-            if (theLength == 0) {
+-                message = PyUnicode_FromFormat(
+-                    "DLL load failed with error code %u while importing %s",
+-                    errorCode, shortname);
+-            } else {
+-                /* For some reason a \r\n
+-                   is appended to the text */
+-                if (theLength >= 2 &&
+-                    theInfo[theLength-2] == '\r' &&
+-                    theInfo[theLength-1] == '\n') {
+-                    theLength -= 2;
+-                    theInfo[theLength] = '\0';
+-                }
+-                message = PyUnicode_FromFormat(
+-                    "DLL load failed while importing %s: ", shortname);
+-
+-                PyUnicode_AppendAndDel(&message,
+-                    PyUnicode_FromWideChar(
+-                        theInfo,
+-                        theLength));
+-            }
+-            if (message != NULL) {
+-                PyObject *shortname_obj = PyUnicode_FromString(shortname);
+-                PyErr_SetImportError(message, shortname_obj, pathname);
+-                Py_XDECREF(shortname_obj);
+-                Py_DECREF(message);
+-            }
+-            return NULL;
+-        } else {
+-            char buffer[256];
+-
+-            PyOS_snprintf(buffer, sizeof(buffer),
+-#ifdef _DEBUG
+-                          "python%d%d_d.dll",
+-#else
+-                          "python%d%d.dll",
+-#endif
+-                          PY_MAJOR_VERSION,PY_MINOR_VERSION);
+-            import_python = GetPythonImport(hDLL);
+-
+-            if (import_python &&
+-                _stricmp(buffer,import_python)) {
+-                PyErr_Format(PyExc_ImportError,
+-                             "Module use of %.150s conflicts "
+-                             "with this version of Python.",
+-                             import_python);
+-                Py_BEGIN_ALLOW_THREADS
+-                FreeLibrary(hDLL);
+-                Py_END_ALLOW_THREADS
+-                return NULL;
+-            }
+-        }
+-        Py_BEGIN_ALLOW_THREADS
+-        p = GetProcAddress(hDLL, funcname);
+-        Py_END_ALLOW_THREADS
+-    }
+-
+-    return p;
+-}
+diff --git a/Python/import.c b/Python/import.c
+index fded9a3..c7b3cc6 100644
+--- a/Python/import.c
++++ b/Python/import.c
+@@ -4476,6 +4476,14 @@ _imp_extension_suffixes_impl(PyObject *module)
+         Py_DECREF(item);
+         index += 1;
+     }
++#else
++#ifdef WIN32
++    PyObject *item = PyUnicode_FromString(".lib");
++#else
++    PyObject *item = PyUnicode_FromString(".a");
++#endif
++    PyList_Append(list, item);
++    Py_DECREF(item);
+ #endif
+     return list;
+ }
+@@ -4826,8 +4834,18 @@ _imp_create_dynamic_impl(PyObject *module, PyObject *spec, PyObject *file)
+     // import_run_extension() to address this.
+     _PyEval_EnableGILTransient(tstate);
+ #endif
++    char *package_sep = strrchr(p->name, '.');
++    const char *old_context = _Py_PackageContext;
++    if (package_sep != NULL) {
++        _Py_PackageContext = p->name;
++    }
++
+     mod = import_run_extension(
+                     tstate, p0, &info, spec, get_modules_dict(tstate, true));
++
++    if (package_sep != NULL) {
++        _Py_PackageContext = old_context;
++    }
+ #ifdef Py_GIL_DISABLED
+     if (_PyImport_CheckGILForModule(mod, info.name) < 0) {
+         Py_CLEAR(mod);
+diff --git a/Python/sysmodule.c b/Python/sysmodule.c
+index eeb9ef2..163215e 100644
+--- a/Python/sysmodule.c
++++ b/Python/sysmodule.c
+@@ -53,12 +53,6 @@ Data members:
+ #  include <windows.h>
+ #endif /* MS_WINDOWS */
+ 
+-#ifdef MS_COREDLL
+-extern void *PyWin_DLLhModule;
+-/* A string loaded from the DLL at startup: */
+-extern const char *PyWin_DLLVersionString;
+-#endif
+-
+ #ifdef __EMSCRIPTEN__
+ #  include <emscripten.h>
+ #endif
+@@ -3626,7 +3620,7 @@ make_version_info(PyThreadState *tstate)
+ }
+ 
+ /* sys.implementation values */
+-#define NAME "cpython"
++#define NAME "monolithpy"
+ const char *_PySys_ImplName = NAME;
+ #define MAJOR Py_STRINGIFY(PY_MAJOR_VERSION)
+ #define MINOR Py_STRINGIFY(PY_MINOR_VERSION)
+@@ -3890,7 +3884,6 @@ _PySys_InitCore(PyThreadState *tstate, PyObject *sysdict)
+ #endif
+ 
+ #ifdef MS_COREDLL
+-    SET_SYS("dllhandle", PyLong_FromVoidPtr(PyWin_DLLhModule));
+     SET_SYS_FROM_STRING("winver", PyWin_DLLVersionString);
+ #endif
+ #ifdef ABIFLAGS
+@@ -3998,9 +3991,9 @@ _PySys_UpdateConfig(PyThreadState *tstate)
+     COPY_WSTR("executable", config->executable);
+     COPY_WSTR("_base_executable", config->base_executable);
+     COPY_WSTR("prefix", config->prefix);
+-    COPY_WSTR("base_prefix", config->base_prefix);
+-    COPY_WSTR("exec_prefix", config->exec_prefix);
+-    COPY_WSTR("base_exec_prefix", config->base_exec_prefix);
++    COPY_WSTR("base_prefix", config->prefix);
++    COPY_WSTR("exec_prefix", config->prefix);
++    COPY_WSTR("base_exec_prefix", config->prefix);
+     COPY_WSTR("platlibdir", config->platlibdir);
+ 
+     if (config->pycache_prefix != NULL) {
+diff --git a/configure b/configure
+index 88f2359..416688b 100755
+--- a/configure
++++ b/configure
+@@ -8875,14 +8875,14 @@ fi
+       then
+         as_fn_error $? "thin lto is not supported under gcc compiler." "$LINENO" 5
+       fi
+-            LDFLAGS_NOLTO="-fno-lto"
++            LDFLAGS_NOLTO=" "
+       case $ac_sys_system in
+         Darwin*)
+           LTOFLAGS="-flto -Wl,-export_dynamic -Wl,-object_path_lto,\"\$@\".lto"
+           LTOCFLAGS="-flto"
+           ;;
+         *)
+-          LTOFLAGS="-flto -fuse-linker-plugin -ffat-lto-objects"
++          LTOFLAGS="-flto -fuse-linker-plugin -fno-fat-lto-objects"
+           ;;
+       esac
+       ;;
+@@ -26955,7 +26955,7 @@ printf %s "checking ABIFLAGS... " >&6; }
+ printf "%s\n" "$ABIFLAGS" >&6; }
+ { printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking SOABI" >&5
+ printf %s "checking SOABI... " >&6; }
+-SOABI='cpython-'`echo $VERSION | tr -d .`${ABIFLAGS}${SOABI_PLATFORM:+-$SOABI_PLATFORM}
++SOABI='monolithpy-'`echo $VERSION | tr -d .`${ABIFLAGS}${SOABI_PLATFORM:+-$SOABI_PLATFORM}
+ { printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: $SOABI" >&5
+ printf "%s\n" "$SOABI" >&6; }
+ 
+@@ -26964,14 +26964,14 @@ printf "%s\n" "$SOABI" >&6; }
+ if test "$Py_DEBUG" = 'true'; then
+   # Similar to SOABI but remove "d" flag from ABIFLAGS
+ 
+-  ALT_SOABI='cpython-'`echo $VERSION | tr -d .``echo $ABIFLAGS | tr -d d`${SOABI_PLATFORM:+-$SOABI_PLATFORM}
++  ALT_SOABI='monolithpy-'`echo $VERSION | tr -d .``echo $ABIFLAGS | tr -d d`${SOABI_PLATFORM:+-$SOABI_PLATFORM}
+ 
+ printf "%s\n" "#define ALT_SOABI \"${ALT_SOABI}\"" >>confdefs.h
+ 
+ fi
+ 
+ 
+-EXT_SUFFIX=.${SOABI}${SHLIB_SUFFIX}
++EXT_SUFFIX=.${SOABI}.a
+ 
+ { printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking LDVERSION" >&5
+ printf %s "checking LDVERSION... " >&6; }
+diff --git a/configure.ac b/configure.ac
+index a082848..71079ec 100644
+--- a/configure.ac
++++ b/configure.ac
+@@ -2002,14 +2002,14 @@ if test "$Py_LTO" = 'true' ; then
+         AC_MSG_ERROR([thin lto is not supported under gcc compiler.])
+       fi
+       dnl flag to disable lto during linking
+-      LDFLAGS_NOLTO="-fno-lto"
++      LDFLAGS_NOLTO=" "
+       case $ac_sys_system in
+         Darwin*)
+           LTOFLAGS="-flto -Wl,-export_dynamic -Wl,-object_path_lto,\"\$@\".lto"
+           LTOCFLAGS="-flto"
+           ;;
+         *)
+-          LTOFLAGS="-flto -fuse-linker-plugin -ffat-lto-objects"
++          LTOFLAGS="-flto -fuse-linker-plugin -fno-fat-lto-objects"
+           ;;
+       esac
+       ;;
+@@ -6437,7 +6437,7 @@ AC_SUBST([SOABI])
+ AC_MSG_CHECKING([ABIFLAGS])
+ AC_MSG_RESULT([$ABIFLAGS])
+ AC_MSG_CHECKING([SOABI])
+-SOABI='cpython-'`echo $VERSION | tr -d .`${ABIFLAGS}${SOABI_PLATFORM:+-$SOABI_PLATFORM}
++SOABI='monolithpy-'`echo $VERSION | tr -d .`${ABIFLAGS}${SOABI_PLATFORM:+-$SOABI_PLATFORM}
+ AC_MSG_RESULT([$SOABI])
+ 
+ # Release build, debug build (Py_DEBUG), and trace refs build (Py_TRACE_REFS)
+@@ -6445,13 +6445,13 @@ AC_MSG_RESULT([$SOABI])
+ if test "$Py_DEBUG" = 'true'; then
+   # Similar to SOABI but remove "d" flag from ABIFLAGS
+   AC_SUBST([ALT_SOABI])
+-  ALT_SOABI='cpython-'`echo $VERSION | tr -d .``echo $ABIFLAGS | tr -d d`${SOABI_PLATFORM:+-$SOABI_PLATFORM}
++  ALT_SOABI='monolithpy-'`echo $VERSION | tr -d .``echo $ABIFLAGS | tr -d d`${SOABI_PLATFORM:+-$SOABI_PLATFORM}
+   AC_DEFINE_UNQUOTED([ALT_SOABI], ["${ALT_SOABI}"],
+             [Alternative SOABI used in debug build to load C extensions built in release mode])
+ fi
+ 
+ AC_SUBST([EXT_SUFFIX])
+-EXT_SUFFIX=.${SOABI}${SHLIB_SUFFIX}
++EXT_SUFFIX=.${SOABI}.a
+ 
+ AC_MSG_CHECKING([LDVERSION])
+ LDVERSION='$(VERSION)$(ABIFLAGS)'

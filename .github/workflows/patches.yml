@@ -1,0 +1,69 @@
+name: Patches
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    # kpython follows CPython's 3.14 releases, which arrive on their own; this
+    # catches a release that a patch no longer applies to.
+    - cron: "23 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Apply to the pinned release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv run scripts/vendor_cpython.py check
+
+  latest:
+    name: Apply to the latest 3.14 release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv run scripts/vendor_cpython.py sync
+      - name: Say whether the pin is behind
+        run: |
+          if ! git diff --quiet -- tools/vendoring/cpython-upstream.txt; then
+            echo "::notice::The patches apply to $(cat tools/vendoring/cpython-upstream.txt); run \`sync\` and \`export\` to move the pin"
+          fi
+
+  report-scheduled-failure:
+    # A failed scheduled run only notifies whoever last edited the cron line.
+    # Keep one open issue instead, and add each further failed run to it until
+    # someone closes it.
+    name: Report scheduled failure
+    needs: [check, latest]
+    if: failure() && github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - name: Open or update the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title="Patches no longer apply to the latest CPython 3.14"
+          body="The scheduled patch check failed: $RUN_URL
+
+          Usually a new 3.14 release changed a file a patch in \`tools/vendoring/patches/cpython/\` touches; the failed step names it. See README.md for rebasing the patches."
+          number=$(gh issue list --state open --search "\"$title\" in:title" --json number,title \
+            --jq "map(select(.title == \"$title\")) | .[0].number // empty")
+          if [ -n "$number" ]; then
+            gh issue comment "$number" --body "Failed again: $RUN_URL"
+          else
+            gh issue create --title "$title" --body "$body" --label bug
+          fi
