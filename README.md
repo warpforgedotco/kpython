@@ -77,6 +77,7 @@ Decisions made when moving from v3.14.6 to v3.14.8:
   - `PCbuild/tcltk.props` and `PCbuild/python.props` had merged to upstream's versions without a conflict, so they were set back by hand.
   - Upstream's other Windows changes were kept: the v145 toolset, the ARM64 compiler workaround and the clang `COMPILER` string.
 - **pip 26.2.1:** upstream's new pip, with MonolithPy's one-line `pyproject_hooks` change applied again and the wheel's `RECORD` updated to match.
+  - pip 26.2.1 passes `script_executable` to `InstallRequirement.install` and `install_wheel`. The wrappers in `Lib/pip.py` (0006) had fixed signatures and failed every install, so they now pass extra keyword arguments through.
 - **`_tkinter.c`:** upstream's new Tk 9 `tkPlatDecls.h` include is inside the `STATIC_BUILD` region.
 
 ## Licenses
