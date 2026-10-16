@@ -330,7 +330,25 @@ def build_command(extra: list[str]) -> list[str]:
     return ["./build.sh", *extra]
 
 
+# Tracked files the build scripts overwrite; ``build.mac.sh`` copies
+# ``Modules/Setup.macos`` over ``Modules/Setup``.
+BUILD_REWRITES = ("Modules/Setup",)
+
+
+def _restore_build_rewrites(checkout: Path) -> None:
+    """Undo a previous build's edits to ``BUILD_REWRITES``, so that they alone
+    do not count as unexported changes."""
+    if not (checkout / ".git").exists():
+        return
+    changed = _git(
+        "diff", "--name-only", "HEAD", "--", *BUILD_REWRITES, cwd=checkout, capture=True
+    ).split()  # fmt: skip
+    if changed:
+        _git("checkout", "--quiet", "HEAD", "--", *changed, cwd=checkout)
+
+
 def build(extra: list[str], *, force: bool = False) -> int:
+    _restore_build_rewrites(WORK_DIR)
     sync(pinned_ref(), force=force)
     command = build_command(extra)
     print(f"$ {' '.join(command)}  (in {WORK_DIR.relative_to(REPO_ROOT)})", flush=True)
