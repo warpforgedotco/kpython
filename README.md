@@ -68,6 +68,7 @@ On v3.14.6, the series reproduces MonolithPy `66fb6eff` exactly, except for four
 - **macOS PGO (0009):** `build.mac.sh` uses Xcode's `llvm-profdata` with its default Apple clang, so a newer one first on `PATH` (Homebrew's llvm) can't reject the profiles with "raw profile version mismatch". The same goes for clang and `llvm-profdata` from other sources.
 - **Version detection (0009):** `build.sh` and `build.mac.sh` read the Python version from `Include/patchlevel.h`. MonolithPy took it from the git branch name (`3.14`), which breaks on any other branch. `build.mac.sh` also computes it before its default target, which never had the version in it.
 - **Failed `fdopen`/`freopen` (0002):** `mp_fdopen` wrapped the NULL from a failed `fdopen` instead of returning NULL, so callers crashed on their next stdio call (numpy's `test_fromfile_failed_fdopen_closes_dup` segfaulted in `ftello`). `mp_freopen` passed its new wrapper to `freopen` instead of the caller's stream. Both now return NULL on failure, and `mp_freopen` keeps the caller's wrapper.
+- **Wheel cache key (0006):** `Lib/pip.py` caches each installed wheel's files and keyed the cache by the wheel's filename alone. A wheel built from an sdist has the same name as the index's prebuilt wheel for that version, so installing it put the prebuilt files back. The key now includes the wheel's SHA-256.
 - **Find-and-replace renames:** these were kept as-is, and are probably side effects of a global `cp`/`np` → `mp` replacement. 0010 renames `posix_spawnp_test_program` to `posix_spawmp_test_program` and `np_ds_req` to `mp_ds_req`.
 
 ### Moving to v3.14.8
@@ -79,6 +80,7 @@ Decisions made when moving from v3.14.6 to v3.14.8:
   - Upstream's other Windows changes were kept: the v145 toolset, the ARM64 compiler workaround and the clang `COMPILER` string.
 - **pip 26.2.1:** upstream's new pip, with MonolithPy's one-line `pyproject_hooks` change applied again and the wheel's `RECORD` updated to match.
   - pip 26.2.1 passes `script_executable` to `InstallRequirement.install` and `install_wheel`. The wrappers in `Lib/pip.py` (0006) had fixed signatures and failed every install, so they now pass extra keyword arguments through.
+  - pip 26 made `build_env` a package. `Lib/pip.py`'s two build-environment hooks no longer took effect: build environments ran plain pip, which can't install `mp3_14` wheels such as OpenBLAS, and overlay prefixes went unrecorded. They now patch `build_env.installer`.
 - **`_tkinter.c`:** upstream's new Tk 9 `tkPlatDecls.h` include is inside the `STATIC_BUILD` region.
 
 ## Installing packages
@@ -90,7 +92,17 @@ The bundled pip (`Lib/pip.py`, 0006) still uses MonolithPy's services:
 
 A package with a C extension and no recipe is built from source, and its extension is linked in (tested with markupsafe). A Rust extension without a recipe isn't supported. hypothesis 6.170 builds a dylib, and the relink that includes it fails its startup check, so the interpreter is kept as it was but the package is left without its native module.
 
-numpy 2.5.3 from the mirror passes its own test suite apart from tests that compile extensions with meson, that read a compiled module's `__file__`, or that run `numpy-config` from `PATH`.
+The mirror serves only wheels. To build a package from source, take its sdist from PyPI and keep the mirror for the recipe's tools and dependencies:
+
+```console
+python3.14 -m pip install --no-binary numpy \
+    --index-url https://pypi.org/simple/ \
+    --extra-index-url https://pip-mpy.ohrtech.net/main/simple/ numpy==2.5.3
+```
+
+The recipe patches the package for static linking, and its patch is written for particular versions: numpy 2.5.4's vendored meson rejects the 2.5.3 patch. The toolchain (clang 19, gcc 14, cmake) and libraries such as OpenBLAS still come from the mirror as prebuilt wheels, though meson used Xcode's clang for numpy.
+
+numpy 2.5.3, prebuilt or built here, passes its own test suite apart from tests that compile extensions with meson, that read a compiled module's `__file__`, or that run `numpy-config` from `PATH`.
 
 ## Licenses
 

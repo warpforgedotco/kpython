@@ -89,10 +89,10 @@ MonolithPy commits:
  Lib/__mp__/tools/rename_init.py         |   24 +
  Lib/__mp__/windows.py                   |  410 ++++++
  Lib/modulefinder.py                     |   43 +-
- Lib/pip.py                              |  470 +++++++
+ Lib/pip.py                              |  481 +++++++
  Lib/rebuildpython.py                    |  910 +++++++++++++
  Lib/wheel.py                            |  139 ++
- 18 files changed, 7351 insertions(+), 3 deletions(-)
+ 18 files changed, 7362 insertions(+), 3 deletions(-)
  create mode 100644 Lib/__init__.py
  create mode 100644 Lib/__mp__/__init__.py
  create mode 100644 Lib/__mp__/common.py
@@ -6088,10 +6088,10 @@ index ac478ee..63ff11d 100644
          m.__path__ = m.__path__ + packagePathMap.get(fqname, [])
 diff --git a/Lib/pip.py b/Lib/pip.py
 new file mode 100644
-index 0000000..db8dbf7
+index 0000000..c593119
 --- /dev/null
 +++ b/Lib/pip.py
-@@ -0,0 +1,470 @@
+@@ -0,0 +1,481 @@
 +import fnmatch
 +import json
 +import os
@@ -6305,24 +6305,30 @@ index 0000000..db8dbf7
 +    return my_path
 +
 +
-+import pip._internal.build_env
++# pip 26 made build_env a package; the installer imports get_runnable_pip by
++# name, so it has to be replaced there for build envs to run this pip.
++import pip._internal.build_env.installer as _build_env_installer
 +
-+pip._internal.build_env.get_runnable_pip = get_runnable_pip
++_build_env_installer.get_runnable_pip = get_runnable_pip
 +
 +# Each build-isolation subprocess pip runs in its own process with a fresh
 +# MONOLITHPY_OVERLAY_PREFIXES env var. When pip creates a second build-env
 +# (e.g. for backend deps after build-system requires), the new subprocess
 +# doesn't inherit overlay prefixes registered by the previous subprocess.
 +# Fix: register the prefix in the *parent* pip's env before spawning the
-+# subprocess so it inherits via environment.
-+_orig_install_requirements = pip._internal.build_env.BuildEnvironment.install_requirements
++# subprocess so it inherits via environment. Every build env class installs
++# through one of these installers.
++def _track_overlay_prefix(installer_class):
++    orig_install = installer_class.install
 +
-+def _install_requirements_with_overlay_tracking(self, requirements, prefix_as_string, *, kind, for_req=None):
-+    prefix = self._prefixes[prefix_as_string]
-+    rebuildpython._register_overlay_prefix(prefix.path)
-+    return _orig_install_requirements(self, requirements, prefix_as_string, kind=kind, for_req=for_req)
++    def install(self, requirements, prefix, *, kind, for_req=None):
++        rebuildpython._register_overlay_prefix(prefix.path)
++        return orig_install(self, requirements, prefix, kind=kind, for_req=for_req)
 +
-+pip._internal.build_env.BuildEnvironment.install_requirements = _install_requirements_with_overlay_tracking
++    installer_class.install = install
++
++_track_overlay_prefix(_build_env_installer.SubprocessBuildEnvironmentInstaller)
++_track_overlay_prefix(_build_env_installer.InprocessBuildEnvironmentInstaller)
 +
 +import pip._internal.cli.req_command
 +
@@ -6428,8 +6434,11 @@ index 0000000..db8dbf7
 +import pip._internal.wheel_builder as _wb
 +_wb._should_cache = lambda req: not (req.editable or not req.source_dir)
 +
-+# Each unique wheel version is extracted once; every subsequent install into a
-+# build-isolation env creates hardlinks from the cache.
++# Each unique wheel is extracted once; every subsequent install into a
++# build-isolation env creates hardlinks from the cache. Entries are keyed by
++# the wheel's content as well as its name: a wheel built locally from an sdist
++# is named exactly like the index's prebuilt wheel for the same version.
++import hashlib
 +import tempfile
 +import pip._internal.operations.install.wheel as _iw
 +
@@ -6444,7 +6453,9 @@ index 0000000..db8dbf7
 +def _cached_install_wheel(name, wheel_path, scheme, req_description,
 +                           pycompile=True, warn_script_location=True,
 +                           direct_url=None, requested=False, **kwargs):
-+    cache_dir = _WHEEL_CACHE_DIR / pathlib.Path(wheel_path).stem
++    with open(wheel_path, "rb") as f:
++        digest = hashlib.file_digest(f, "sha256").hexdigest()[:16]
++    cache_dir = _WHEEL_CACHE_DIR / f"{pathlib.Path(wheel_path).stem}-{digest}"
 +    cache_complete = cache_dir / _CACHE_COMPLETE
 +    is_hit = cache_complete.exists()
 +
