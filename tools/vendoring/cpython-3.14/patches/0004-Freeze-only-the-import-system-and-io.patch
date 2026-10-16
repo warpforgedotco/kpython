@@ -17,7 +17,7 @@ MonolithPy commits:
  1 file changed, 1 insertion(+), 55 deletions(-)
 
 diff --git a/Python/frozen.c b/Python/frozen.c
-index 15d256b..384194a 100644
+index 15d256b6743e0a66a6c86b119925bbc870f09a7b..384194a682a7925df19428a4f1d46bbf9ef2e275 100644
 --- a/Python/frozen.c
 +++ b/Python/frozen.c
 @@ -43,69 +43,20 @@

@@ -1,0 +1,33 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Kevin Turcios <turcioskevinr@gmail.com>
+Date: Fri, 16 Oct 2026 18:35:37 -0500
+Subject: [PATCH] build.mac.sh: merge PGO profiles with Apple clang's
+ llvm-profdata
+
+With the default Apple clang, set LLVM_PROFDATA to Xcode's llvm-profdata.
+Otherwise the first llvm-profdata on PATH merges the profiles, and a
+newer one, such as Homebrew's LLVM, fails with "raw profile version
+mismatch".
+
+Co-authored-by: wtfyd-agent[bot] <328989958+wtfyd-agent[bot]@users.noreply.github.com>
+---
+ build.mac.sh | 6 ++++++
+ 1 file changed, 6 insertions(+)
+
+diff --git a/build.mac.sh b/build.mac.sh
+index 29b6f0425ff9ba097ef21896f9822d94ad60f8a2..8378bf21ad08d5e766f3831450d864cc870a7a0c 100755
+--- a/build.mac.sh
++++ b/build.mac.sh
+@@ -57,6 +57,12 @@ if [ "$CC" = "" ]
+ then
+   export CC=clang
+   export CXX=clang++
++  # PGO profiles must be merged by the llvm-profdata of the clang that wrote
++  # them; a newer one first on PATH (Homebrew's llvm) rejects their format.
++  if [ "$LLVM_PROFDATA" = "" ]
++  then
++    export "LLVM_PROFDATA=$(xcrun --find llvm-profdata)"
++  fi
+ else
+   export CXX=`echo "$CC" | sed -e 's#cc#++#'`
+ fi

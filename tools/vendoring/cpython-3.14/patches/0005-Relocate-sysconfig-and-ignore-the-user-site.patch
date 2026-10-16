@@ -22,7 +22,7 @@ MonolithPy commits:
  2 files changed, 23 insertions(+), 25 deletions(-)
 
 diff --git a/Lib/site.py b/Lib/site.py
-index aeb7c6c..2a47e5e 100644
+index aeb7c6cfc71de99dd097c6c5c1e88b2db3d3c72e..2a47e5e30e8c90efd6876714599e2a8eb7d4226b 100644
 --- a/Lib/site.py
 +++ b/Lib/site.py
 @@ -294,6 +294,7 @@ def _get_implementation():
@@ -34,7 +34,7 @@ index aeb7c6c..2a47e5e 100644
      if env_base:
          return env_base
 diff --git a/Lib/sysconfig/__init__.py b/Lib/sysconfig/__init__.py
-index faf8273..a7cea83 100644
+index faf8273bd0b31f350deb1f8719b797a904e0709e..a7cea8395836b31a63b06cc2037e1c277000e298 100644
 --- a/Lib/sysconfig/__init__.py
 +++ b/Lib/sysconfig/__init__.py
 @@ -112,6 +112,7 @@ def _get_implementation():

@@ -129,7 +129,7 @@ MonolithPy commits:
  create mode 100644 build.bat
 
 diff --git a/Misc/externals.spdx.json b/Misc/externals.spdx.json
-index ba2ab4a..73c7259 100644
+index ba2ab4a8f7c0ca7a06ebea9e4111c3a31141555a..73c7259eb301cbae2187ee0c8278caa5eb48ed2a 100644
 --- a/Misc/externals.spdx.json
 +++ b/Misc/externals.spdx.json
 @@ -9,7 +9,7 @@
@@ -292,7 +292,7 @@ index ba2ab4a..73c7259 100644
          {
            "referenceCategory": "SECURITY",
 diff --git a/PC/layout/main.py b/PC/layout/main.py
-index 8543e7c..ea95d71 100644
+index 8543e7c56e1c419ae0250f678f93da31e04140d4..ea95d719527f8b2ae491163553c4baa138ec3fc1 100644
 --- a/PC/layout/main.py
 +++ b/PC/layout/main.py
 @@ -14,6 +14,7 @@
@@ -413,7 +413,7 @@ index 8543e7c..ea95d71 100644
      if ns.include_install_json:
          log_info("Generating __install__.json in {}", ns.temp)
 diff --git a/PC/layout/support/props.py b/PC/layout/support/props.py
-index f751a4b..de80b29 100644
+index f751a4b3f1e43784d46e0c185b67396f4b040f30..de80b29670282a95a29abbbacf3da8980393768b 100644
 --- a/PC/layout/support/props.py
 +++ b/PC/layout/support/props.py
 @@ -44,7 +44,7 @@
@@ -426,7 +426,7 @@ index f751a4b..de80b29 100644
      <Link>
        <AdditionalLibraryDirectories>$(PythonLibs);%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
 diff --git a/PC/layout/support/python.props b/PC/layout/support/python.props
-index c48ecb2..2b5fcf8 100644
+index c48ecb2f9c1b57acb29415dadd19a066fc8c18a2..2b5fcf849c20149d117b8cc5e761101bdf9c04b2 100644
 --- a/PC/layout/support/python.props
 +++ b/PC/layout/support/python.props
 @@ -16,7 +16,7 @@
@@ -448,7 +448,7 @@ index c48ecb2..2b5fcf8 100644
          <Link>%(Filename)%(Extension)</Link>
 diff --git a/PC/pylauncher.rc b/PC/pylauncher.rc
 deleted file mode 100644
-index 1186264..0000000
+index 11862643aa69893184c3502de1d636675d3938ac..0000000000000000000000000000000000000000
 --- a/PC/pylauncher.rc
 +++ /dev/null
 @@ -1,67 +0,0 @@
@@ -521,7 +521,7 @@ index 1186264..0000000
 -END
 \ No newline at end of file
 diff --git a/PCbuild/_asyncio.vcxproj b/PCbuild/_asyncio.vcxproj
-index 76b0ffd..b2e7287 100644
+index 76b0ffd660dba0c6cca26e13894bf4047a20dd6f..b2e728785b1dcfcba881323928816905841e5d83 100644
 --- a/PCbuild/_asyncio.vcxproj
 +++ b/PCbuild/_asyncio.vcxproj
 @@ -70,11 +70,12 @@
@@ -566,7 +566,7 @@ index 76b0ffd..b2e7287 100644
      <ClCompile Include="..\Modules\_asynciomodule.c" />
    </ItemGroup>
 diff --git a/PCbuild/_bz2.vcxproj b/PCbuild/_bz2.vcxproj
-index e0dc6ec..15b7fa5 100644
+index e0dc6ec187a08d4b7afe95ccfee47b36760f89ce..15b7fa51252204757ee8a2e7e6db4db6cba2a9b5 100644
 --- a/PCbuild/_bz2.vcxproj
 +++ b/PCbuild/_bz2.vcxproj
 @@ -70,11 +70,12 @@
@@ -595,7 +595,7 @@ index e0dc6ec..15b7fa5 100644
    </ItemDefinitionGroup>
    <ItemGroup>
 diff --git a/PCbuild/_ctypes.vcxproj b/PCbuild/_ctypes.vcxproj
-index 63d5fa4..d284177 100644
+index 63d5fa49cd4e17acd12ac8392e68f443b1e0f59a..d28417789560c98190c1dbcf1d368eb6a06a20ea 100644
 --- a/PCbuild/_ctypes.vcxproj
 +++ b/PCbuild/_ctypes.vcxproj
 @@ -70,11 +70,12 @@
@@ -624,7 +624,7 @@ index 63d5fa4..d284177 100644
      <Link>
        <AdditionalOptions>/EXPORT:DllGetClassObject,PRIVATE /EXPORT:DllCanUnloadNow,PRIVATE %(AdditionalOptions)</AdditionalOptions>
 diff --git a/PCbuild/_ctypes_test.vcxproj b/PCbuild/_ctypes_test.vcxproj
-index f15b808..9a70cb9 100644
+index f15b80852e362a6cafdbac53db162f1da038441e..9a70cb93b60341ccc8b4af09109538f700908fae 100644
 --- a/PCbuild/_ctypes_test.vcxproj
 +++ b/PCbuild/_ctypes_test.vcxproj
 @@ -71,11 +71,12 @@
@@ -669,7 +669,7 @@ index f15b808..9a70cb9 100644
      <ClInclude Include="..\Modules\_ctypes\_ctypes_test.h" />
      <ClInclude Include="..\Modules\_ctypes\_ctypes_test_generated.c.h" />
 diff --git a/PCbuild/_decimal.vcxproj b/PCbuild/_decimal.vcxproj
-index ee74214..a7898ff 100644
+index ee7421484b531229612cfa2320168fe950a24c33..a7898ff7a5328ef98d867a05c2ea3d482fbe144e 100644
 --- a/PCbuild/_decimal.vcxproj
 +++ b/PCbuild/_decimal.vcxproj
 @@ -70,11 +70,12 @@
@@ -698,7 +698,7 @@ index ee74214..a7898ff 100644
    </ItemDefinitionGroup>
    <ItemGroup>
 diff --git a/PCbuild/_elementtree.vcxproj b/PCbuild/_elementtree.vcxproj
-index c102da8..5a529f0 100644
+index c102da85e9c516933acddcca8b866aa03ceb264d..5a529f03c0799e8eb5554da4aad1acd4f7e0ce7c 100644
 --- a/PCbuild/_elementtree.vcxproj
 +++ b/PCbuild/_elementtree.vcxproj
 @@ -70,11 +70,12 @@
@@ -729,7 +729,7 @@ index c102da8..5a529f0 100644
    </ItemDefinitionGroup>
    <ItemGroup>
 diff --git a/PCbuild/_freeze_module.vcxproj b/PCbuild/_freeze_module.vcxproj
-index 5ceddf7..a4d6bd0 100644
+index 5ceddf759b8f3bc124ca33cd812169c90df96f6f..a4d6bd0ec6ec23127da0fa4811c3b22c8285176d 100644
 --- a/PCbuild/_freeze_module.vcxproj
 +++ b/PCbuild/_freeze_module.vcxproj
 @@ -96,8 +96,24 @@
@@ -920,7 +920,7 @@ index 5ceddf7..a4d6bd0 100644
    </ItemGroup>
    <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
 diff --git a/PCbuild/_freeze_module.vcxproj.filters b/PCbuild/_freeze_module.vcxproj.filters
-index 332d466..39417cb 100644
+index 332d466b1f7409b0039ec94cd0cc347e4ed4cc82..39417cbfea4659abbe707060691c266b409b9f17 100644
 --- a/PCbuild/_freeze_module.vcxproj.filters
 +++ b/PCbuild/_freeze_module.vcxproj.filters
 @@ -130,9 +130,6 @@
@@ -1004,7 +1004,7 @@ index 332d466..39417cb 100644
    </ItemGroup>
  </Project>
 diff --git a/PCbuild/_hashlib.vcxproj b/PCbuild/_hashlib.vcxproj
-index 2cd2052..178e626 100644
+index 2cd205224bc0891d380e7fc7ef26e7cac0bc0769..178e6261c862bb776b7758c59a6162ab00c1a7b3 100644
 --- a/PCbuild/_hashlib.vcxproj
 +++ b/PCbuild/_hashlib.vcxproj
 @@ -70,11 +70,12 @@
@@ -1041,7 +1041,7 @@ index 2cd2052..178e626 100644
    <ItemGroup>
      <ClCompile Include="..\Modules\_hashopenssl.c" />
 diff --git a/PCbuild/_lzma.vcxproj b/PCbuild/_lzma.vcxproj
-index 40107d4..994be7c 100644
+index 40107d4b76cd53b339a1acba0885e72449743f6b..994be7cdd16686200443b59ef949c0c90d5e6de9 100644
 --- a/PCbuild/_lzma.vcxproj
 +++ b/PCbuild/_lzma.vcxproj
 @@ -70,11 +70,12 @@
@@ -1070,7 +1070,7 @@ index 40107d4..994be7c 100644
      <Link>
        <AdditionalDependencies>$(OutDir)liblzma$(PyDebugExt).lib;%(AdditionalDependencies)</AdditionalDependencies>
 diff --git a/PCbuild/_multiprocessing.vcxproj b/PCbuild/_multiprocessing.vcxproj
-index a65397f..01356e8 100644
+index a65397f532aa8638ac26cd0186ef6d4d622df826..01356e88a0f057dc6b1f4c74b9c4a82b38d49916 100644
 --- a/PCbuild/_multiprocessing.vcxproj
 +++ b/PCbuild/_multiprocessing.vcxproj
 @@ -70,11 +70,12 @@
@@ -1107,7 +1107,7 @@ index a65397f..01356e8 100644
    <ItemGroup>
      <ClInclude Include="..\Modules\_multiprocessing\multiprocessing.h" />
 diff --git a/PCbuild/_overlapped.vcxproj b/PCbuild/_overlapped.vcxproj
-index 224bf05..3edf52f 100644
+index 224bf05d5303a0375dac6d735b6e461d689c9053..3edf52f71360c84a0bf9dec461e0e9687c3b8143 100644
 --- a/PCbuild/_overlapped.vcxproj
 +++ b/PCbuild/_overlapped.vcxproj
 @@ -70,11 +70,12 @@
@@ -1144,7 +1144,7 @@ index 224bf05..3edf52f 100644
    <ItemGroup>
      <ClCompile Include="..\Modules\overlapped.c" />
 diff --git a/PCbuild/_queue.vcxproj b/PCbuild/_queue.vcxproj
-index 80a1c3c..14be85f 100644
+index 80a1c3c6a4ad3ef673f5130f0aeac8ce529251bd..14be85fec8f2b1cbc1ff852d90cc406377ea295a 100644
 --- a/PCbuild/_queue.vcxproj
 +++ b/PCbuild/_queue.vcxproj
 @@ -70,11 +70,12 @@
@@ -1189,7 +1189,7 @@ index 80a1c3c..14be85f 100644
      <ClCompile Include="..\Modules\_queuemodule.c" />
    </ItemGroup>
 diff --git a/PCbuild/_remote_debugging.vcxproj b/PCbuild/_remote_debugging.vcxproj
-index c55f290..383152b 100644
+index c55f2908e03d33761a6b785f8188c6318bc6dd81..383152bcb88429117c4a9efb318d20dd9eceeebf 100644
 --- a/PCbuild/_remote_debugging.vcxproj
 +++ b/PCbuild/_remote_debugging.vcxproj
 @@ -71,11 +71,12 @@
@@ -1222,7 +1222,7 @@ index c55f290..383152b 100644
      <ClCompile Include="..\Modules\_remote_debugging_module.c" />
    </ItemGroup>
 diff --git a/PCbuild/_socket.vcxproj b/PCbuild/_socket.vcxproj
-index 41af089..99d95fa 100644
+index 41af0895921bbb98681573203e2078d7dc182ddb..99d95fa80c827b15bb382710e3aa1f96d2ff280a 100644
 --- a/PCbuild/_socket.vcxproj
 +++ b/PCbuild/_socket.vcxproj
 @@ -70,11 +70,12 @@
@@ -1259,7 +1259,7 @@ index 41af089..99d95fa 100644
    <ItemGroup>
      <ClInclude Include="..\Modules\socketmodule.h" />
 diff --git a/PCbuild/_sqlite3.vcxproj b/PCbuild/_sqlite3.vcxproj
-index 9ae0a0f..e32c7b0 100644
+index 9ae0a0fc3a009db7c4376c442d45e53c6a8acedb..e32c7b07201d161717706d8798e6b2f5a5e9d9a7 100644
 --- a/PCbuild/_sqlite3.vcxproj
 +++ b/PCbuild/_sqlite3.vcxproj
 @@ -70,11 +70,12 @@
@@ -1288,7 +1288,7 @@ index 9ae0a0f..e32c7b0 100644
    </ItemDefinitionGroup>
    <ItemGroup>
 diff --git a/PCbuild/_ssl.vcxproj b/PCbuild/_ssl.vcxproj
-index ce21f99..75cf558 100644
+index ce21f992ff8510e36be94101f10975cbfd492560..75cf55856b9ac99036badd7bb385ee61b36f2353 100644
 --- a/PCbuild/_ssl.vcxproj
 +++ b/PCbuild/_ssl.vcxproj
 @@ -70,11 +70,12 @@
@@ -1325,7 +1325,7 @@ index ce21f99..75cf558 100644
    <ItemGroup>
      <ClCompile Include="..\Modules\_ssl.c" />
 diff --git a/PCbuild/_testbuffer.vcxproj b/PCbuild/_testbuffer.vcxproj
-index 4e721e8..e9a9d67 100644
+index 4e721e8ce09f0c29fd5651adc09bcb5a26bc4358..e9a9d670cbd291f5b0a3f565d93a6de37964460d 100644
 --- a/PCbuild/_testbuffer.vcxproj
 +++ b/PCbuild/_testbuffer.vcxproj
 @@ -71,11 +71,12 @@
@@ -1370,7 +1370,7 @@ index 4e721e8..e9a9d67 100644
      <ClCompile Include="..\Modules\_testbuffer.c" />
    </ItemGroup>
 diff --git a/PCbuild/_testcapi.vcxproj b/PCbuild/_testcapi.vcxproj
-index 51c4bcc..cd5f885 100644
+index 51c4bcc6b47bff19d8c8432d552f1e58a8a2fd5d..cd5f8855fc8c42bffdf16ef6f8665c94a85ca840 100644
 --- a/PCbuild/_testcapi.vcxproj
 +++ b/PCbuild/_testcapi.vcxproj
 @@ -71,11 +71,12 @@
@@ -1415,7 +1415,7 @@ index 51c4bcc..cd5f885 100644
      <ClCompile Include="..\Modules\_testcapimodule.c" />
      <ClCompile Include="..\Modules\_testcapi\getargs.c" />
 diff --git a/PCbuild/_testclinic.vcxproj b/PCbuild/_testclinic.vcxproj
-index ef98133..d23889b 100644
+index ef981332c6ab03f45ffe7e502fa1019b7648a052..d23889b0dfc43db533c959fa9808c14f5a204e13 100644
 --- a/PCbuild/_testclinic.vcxproj
 +++ b/PCbuild/_testclinic.vcxproj
 @@ -71,11 +71,12 @@
@@ -1457,7 +1457,7 @@ index ef98133..d23889b 100644
      <ClCompile Include="..\Modules\_testclinic.c" />
    </ItemGroup>
 diff --git a/PCbuild/_testclinic_limited.vcxproj b/PCbuild/_testclinic_limited.vcxproj
-index 95c2053..7ffd049 100644
+index 95c205309b1f3088731417bae068ac659b5137b1..7ffd04989cc84640cee8daaad711891ed39feed5 100644
 --- a/PCbuild/_testclinic_limited.vcxproj
 +++ b/PCbuild/_testclinic_limited.vcxproj
 @@ -71,11 +71,12 @@
@@ -1496,7 +1496,7 @@ index 95c2053..7ffd049 100644
      <ClCompile Include="..\Modules\_testclinic_limited.c" />
    </ItemGroup>
 diff --git a/PCbuild/_testconsole.vcxproj b/PCbuild/_testconsole.vcxproj
-index 69d312b..5f232bb 100644
+index 69d312b17a5a62e112dd226d455ab8b0cd57df12..5f232bb85d6f4bad7e679ae2873016262e4916e7 100644
 --- a/PCbuild/_testconsole.vcxproj
 +++ b/PCbuild/_testconsole.vcxproj
 @@ -71,11 +71,12 @@
@@ -1525,7 +1525,7 @@ index 69d312b..5f232bb 100644
      <Link>
        <SubSystem>Console</SubSystem>
 diff --git a/PCbuild/_testembed.vcxproj b/PCbuild/_testembed.vcxproj
-index a7ea878..67b762a 100644
+index a7ea8787e0cc6425dcb8755c689b5b8f913ab898..67b762a8a7f52747ec1f57a9065e5d22f4490a54 100644
 --- a/PCbuild/_testembed.vcxproj
 +++ b/PCbuild/_testembed.vcxproj
 @@ -89,9 +89,14 @@
@@ -1557,7 +1557,7 @@ index a7ea878..67b762a 100644
    </ItemGroup>
    <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
 diff --git a/PCbuild/_testimportmultiple.vcxproj b/PCbuild/_testimportmultiple.vcxproj
-index c35ac83..cf31daa 100644
+index c35ac83c1c739f0b246932d5e2b458c3445cce2a..cf31daaf19aeb9d3db846881d0348b2561200d59 100644
 --- a/PCbuild/_testimportmultiple.vcxproj
 +++ b/PCbuild/_testimportmultiple.vcxproj
 @@ -71,11 +71,12 @@
@@ -1602,7 +1602,7 @@ index c35ac83..cf31daa 100644
      <ClCompile Include="..\Modules\_testimportmultiple.c" />
    </ItemGroup>
 diff --git a/PCbuild/_testinternalcapi.vcxproj b/PCbuild/_testinternalcapi.vcxproj
-index f7e050b..113a304 100644
+index f7e050b7c7418098129f06d09f70c5048a7e2acc..113a30491d594cd847c79aee8654692584465573 100644
 --- a/PCbuild/_testinternalcapi.vcxproj
 +++ b/PCbuild/_testinternalcapi.vcxproj
 @@ -71,11 +71,12 @@
@@ -1647,7 +1647,7 @@ index f7e050b..113a304 100644
      <ClCompile Include="..\Modules\_testinternalcapi.c" />
      <ClCompile Include="..\Modules\_testinternalcapi\pytime.c" />
 diff --git a/PCbuild/_testmultiphase.vcxproj b/PCbuild/_testmultiphase.vcxproj
-index e730fe3..8cb87e2 100644
+index e730fe308ab8356883ddced52355c61a4ab45d19..8cb87e2ea951333b8a9dde7b97a2f05c5ac05649 100644
 --- a/PCbuild/_testmultiphase.vcxproj
 +++ b/PCbuild/_testmultiphase.vcxproj
 @@ -71,11 +71,12 @@
@@ -1676,7 +1676,7 @@ index e730fe3..8cb87e2 100644
      <Link>
        <SubSystem>Console</SubSystem>
 diff --git a/PCbuild/_tkinter.vcxproj b/PCbuild/_tkinter.vcxproj
-index 87f6005..bacc6fd 100644
+index 87f6005fffc7c5fc6994a9c108e0c542861e3070..bacc6fd8bdd378b94a019c30a43e1918f55b2d02 100644
 --- a/PCbuild/_tkinter.vcxproj
 +++ b/PCbuild/_tkinter.vcxproj
 @@ -70,11 +70,12 @@
@@ -1718,7 +1718,7 @@ index 87f6005..bacc6fd 100644
      <WriteLinesToFile File="$(OutDir)TCL_LIBRARY.env" Lines="$(tcltkdir)\lib\tcl$(TclMajorVersion).$(TclMinorVersion)" Encoding="utf-8" Overwrite="true" />
    </Target>
 diff --git a/PCbuild/_uuid.vcxproj b/PCbuild/_uuid.vcxproj
-index 50d81cc..24a9f62 100644
+index 50d81cc7916dbdc80fcf7441597931cfcc7e945d..24a9f62945a425c490a461aefc666dc2e6f7f608 100644
 --- a/PCbuild/_uuid.vcxproj
 +++ b/PCbuild/_uuid.vcxproj
 @@ -71,11 +71,12 @@
@@ -1755,7 +1755,7 @@ index 50d81cc..24a9f62 100644
    <ItemGroup>
      <ClCompile Include="..\Modules\_uuidmodule.c" />
 diff --git a/PCbuild/_wmi.vcxproj b/PCbuild/_wmi.vcxproj
-index 22fa896..6f4e867 100644
+index 22fa896098252882473159fb48fc50b53b82924b..6f4e86797233590513f81c59d15c40125fe4fb07 100644
 --- a/PCbuild/_wmi.vcxproj
 +++ b/PCbuild/_wmi.vcxproj
 @@ -71,11 +71,12 @@
@@ -1784,7 +1784,7 @@ index 22fa896..6f4e867 100644
      <Link>
        <AdditionalDependencies>wbemuuid.lib;propsys.lib;%(AdditionalDependencies)</AdditionalDependencies>
 diff --git a/PCbuild/_zoneinfo.vcxproj b/PCbuild/_zoneinfo.vcxproj
-index 47b5bfa..91a3262 100644
+index 47b5bfa5b8815a213ccece8488b63048a52a0bc6..91a32622889393583b440b12a1000309973aacb4 100644
 --- a/PCbuild/_zoneinfo.vcxproj
 +++ b/PCbuild/_zoneinfo.vcxproj
 @@ -70,11 +70,12 @@
@@ -1829,7 +1829,7 @@ index 47b5bfa..91a3262 100644
      <ClCompile Include="..\Modules\_zoneinfo.c" />
    </ItemGroup>
 diff --git a/PCbuild/_zstd.vcxproj b/PCbuild/_zstd.vcxproj
-index 6f91b8d..17c7244 100644
+index 6f91b8d05cca20b7eb648c6a8b906ed086cf2eb6..17c724475d4c96eac75cc47d0540505d849a209b 100644
 --- a/PCbuild/_zstd.vcxproj
 +++ b/PCbuild/_zstd.vcxproj
 @@ -70,14 +70,14 @@
@@ -1906,7 +1906,7 @@ index 6f91b8d..17c7244 100644
    <ItemGroup>
      <ClInclude Include="..\Modules\_zstd\_zstdmodule.h" />
 diff --git a/PCbuild/build.bat b/PCbuild/build.bat
-index 6023570..ad8ab65 100644
+index 602357048867d682d07e06ce68817e6966cd173b..ad8ab65d6ea98b26a2c4a5b9173a40655832b938 100644
 --- a/PCbuild/build.bat
 +++ b/PCbuild/build.bat
 @@ -3,16 +3,16 @@ goto Run
@@ -1972,7 +1972,7 @@ index 6023570..ad8ab65 100644
  
  :Kill
 diff --git a/PCbuild/find_python.bat b/PCbuild/find_python.bat
-index 4824e89..fa6b7bd 100644
+index 4824e89de41d690bdfdaa2c6c53c9b081e4011e6..fa6b7bd96fa6c828f753e708c46d2c7802d2176c 100644
 --- a/PCbuild/find_python.bat
 +++ b/PCbuild/find_python.bat
 @@ -53,7 +53,7 @@
@@ -1985,7 +1985,7 @@ index 4824e89..fa6b7bd 100644
  @if "%_Py_NUGET_URL%"=="" (set _Py_NUGET_URL=https://dist.nuget.org/win-x86-commandline/latest/nuget.exe)
  @if NOT exist "%_Py_NUGET%" (
 diff --git a/PCbuild/get_external.py b/PCbuild/get_external.py
-index a78aa6a..26cbeb1 100755
+index a78aa6a23041adf4b3d378bc6893dab19121e749..26cbeb173d92e7e3006290859cf33088bc438875 100755
 --- a/PCbuild/get_external.py
 +++ b/PCbuild/get_external.py
 @@ -29,8 +29,8 @@ def retrieve_with_retries(download_location, output_path, reporthook,
@@ -2000,7 +2000,7 @@ index a78aa6a..26cbeb1 100755
      reporthook = None
      if verbose:
 diff --git a/PCbuild/get_externals.bat b/PCbuild/get_externals.bat
-index bc187e7..8baa056 100644
+index bc187e7d5653e89ac5818903dedb22bff5c34a7b..8baa0567611eec2ec1e93fe66882981abcec3700 100644
 --- a/PCbuild/get_externals.bat
 +++ b/PCbuild/get_externals.bat
 @@ -42,7 +42,7 @@ if exist "%EXTERNALS_DIR%" (
@@ -2061,7 +2061,7 @@ index bc187e7..8baa056 100644
          echo.Fetching %%b...
          %PYTHON% -E "%PCBUILD%\get_external.py" -b -O %ORG% -e "%EXTERNALS_DIR%" %%b
 diff --git a/PCbuild/libffi.props b/PCbuild/libffi.props
-index 22c9550..34dad03 100644
+index 22c9550e2c09b8b6fa3e8a335fa9a5e81940c1a7..34dad03e04718c00b17d4847d46eee49ec05ca69 100644
 --- a/PCbuild/libffi.props
 +++ b/PCbuild/libffi.props
 @@ -6,11 +6,11 @@
@@ -2079,7 +2079,7 @@ index 22c9550..34dad03 100644
    <Target Name="_CopyLIBFFIDLL" Inputs="@(_LIBFFIDLL)" Outputs="@(_LIBFFIDLL->'$(OutDir)%(Filename)%(Extension)')" AfterTargets="Build">
      <Copy SourceFiles="@(_LIBFFIDLL)" DestinationFolder="$(OutDir)" />
 diff --git a/PCbuild/liblzma.vcxproj b/PCbuild/liblzma.vcxproj
-index 9793869..bb70190 100644
+index 9793869232849596ef99413d7737ac8a73549d12..bb70190db6fa369c70703959be1ba7197cd4cbb8 100644
 --- a/PCbuild/liblzma.vcxproj
 +++ b/PCbuild/liblzma.vcxproj
 @@ -71,10 +71,8 @@
@@ -2112,7 +2112,7 @@ index 9793869..bb70190 100644
 +</Project>
 \ No newline at end of file
 diff --git a/PCbuild/openssl.props b/PCbuild/openssl.props
-index 5fd708b..a6b4dc0 100644
+index 5fd708b211e42d3373c2e8cc47cea648fcc4bdac..a6b4dc0efed8c8a8c855379799fd8eb673a08e39 100644
 --- a/PCbuild/openssl.props
 +++ b/PCbuild/openssl.props
 @@ -16,10 +16,8 @@
@@ -2129,7 +2129,7 @@ index 5fd708b..a6b4dc0 100644
    <Target Name="_CopySSLDLL"
            Inputs="@(_SSLDLL)"
 diff --git a/PCbuild/openssl.vcxproj b/PCbuild/openssl.vcxproj
-index 7ca750d..bdd5ce9 100644
+index 7ca750dda8f5efedefcc0c39482fc54a8ea95e46..bdd5ce9229833e07c3bf06c97cb8ee041cc9d77c 100644
 --- a/PCbuild/openssl.vcxproj
 +++ b/PCbuild/openssl.vcxproj
 @@ -59,6 +59,10 @@
@@ -2144,7 +2144,7 @@ index 7ca750d..bdd5ce9 100644
    <PropertyGroup>
      <IntDir>$(opensslDir)\tmp$(Bitness)dll</IntDir>
 diff --git a/PCbuild/pcbuild.proj b/PCbuild/pcbuild.proj
-index 7a5327b..d3868f8 100644
+index 7a5327bf016cea9d8fe59fde433907c508dcd70a..d3868f8ceea41cd4f8fe343ded3234f8d4e61c94 100644
 --- a/PCbuild/pcbuild.proj
 +++ b/PCbuild/pcbuild.proj
 @@ -18,7 +18,7 @@
@@ -2199,7 +2199,7 @@ index 7a5327b..d3868f8 100644
  
    <Target Name="Build">
 diff --git a/PCbuild/pcbuild.sln b/PCbuild/pcbuild.sln
-index 7296ea7..2feaffa 100644
+index 7296ea75301157d80fd8b397a81c062558307da6..2feaffa0244db316a78fa93d649d22f30bc25a78 100644
 --- a/PCbuild/pcbuild.sln
 +++ b/PCbuild/pcbuild.sln
 @@ -11,7 +11,6 @@ EndProject
@@ -2665,7 +2665,7 @@ index 7296ea7..2feaffa 100644
  	GlobalSection(SolutionProperties) = preSolution
  		HideSolutionNode = FALSE
 diff --git a/PCbuild/prepare_ssl.bat b/PCbuild/prepare_ssl.bat
-index 88fd022..86697bc 100644
+index 88fd0225f5ea9443b6dcacc1617bbb86399d84d8..86697bcee52bf662f6347817ae40f1cbb77a9684 100644
 --- a/PCbuild/prepare_ssl.bat
 +++ b/PCbuild/prepare_ssl.bat
 @@ -7,7 +7,7 @@ echo.%~nx0 [flags and arguments]
@@ -2678,7 +2678,7 @@ index 88fd022..86697bc 100644
  echo.Available flags:
  echo.  -h  Display this help message
 diff --git a/PCbuild/pyexpat.vcxproj b/PCbuild/pyexpat.vcxproj
-index 92ecac2..2d561df 100644
+index 92ecac2f7a225527f85e00058a4290fb9c5059b6..2d561dfe82cf170e28520822b48c37a32b7f1184 100644
 --- a/PCbuild/pyexpat.vcxproj
 +++ b/PCbuild/pyexpat.vcxproj
 @@ -70,11 +70,12 @@
@@ -2710,7 +2710,7 @@ index 92ecac2..2d561df 100644
    <ItemGroup>
 diff --git a/PCbuild/pylauncher.vcxproj b/PCbuild/pylauncher.vcxproj
 deleted file mode 100644
-index ca422ef..0000000
+index ca422ef4d02e93231f06742f0e638efdb0603459..0000000000000000000000000000000000000000
 --- a/PCbuild/pylauncher.vcxproj
 +++ /dev/null
 @@ -1,114 +0,0 @@
@@ -2830,7 +2830,7 @@ index ca422ef..0000000
 -</Project>
 diff --git a/PCbuild/pylauncher.vcxproj.filters b/PCbuild/pylauncher.vcxproj.filters
 deleted file mode 100644
-index f10f6d5..0000000
+index f10f6d5669e283c36336df9e1c230dfb8fa8afa3..0000000000000000000000000000000000000000
 --- a/PCbuild/pylauncher.vcxproj.filters
 +++ /dev/null
 @@ -1,28 +0,0 @@
@@ -2864,7 +2864,7 @@ index f10f6d5..0000000
 -</Project>
 \ No newline at end of file
 diff --git a/PCbuild/pyproject-clangcl.props b/PCbuild/pyproject-clangcl.props
-index 70a81ca..01c7c81 100644
+index 70a81ca7da306c374d18bd60f16ca528e9ab6419..01c7c81fe799f032d743f5335deca1f2aab137a7 100644
 --- a/PCbuild/pyproject-clangcl.props
 +++ b/PCbuild/pyproject-clangcl.props
 @@ -49,7 +49,6 @@
@@ -2876,7 +2876,7 @@ index 70a81ca..01c7c81 100644
        <AdditionalOptions Condition="$(SupportPGO) and $(Configuration) == 'PGUpdate'">-fprofile-instr-use=$(OutDir)instrumented\profdata.profdata -Wno-profile-instr-unprofiled %(AdditionalOptions)</AdditionalOptions>
      </ClCompile>
 diff --git a/PCbuild/pyproject.props b/PCbuild/pyproject.props
-index 17d4773..799c0ab 100644
+index 17d4773367047f2b335cb8613fe5a809db6b792e..799c0ab30c61c2e3f0d91d6db0e4f28238075d2a 100644
 --- a/PCbuild/pyproject.props
 +++ b/PCbuild/pyproject.props
 @@ -48,31 +48,34 @@
@@ -3004,7 +3004,7 @@ index 17d4773..799c0ab 100644
    <Target Name="FindPythonForBuild" Condition="$(PythonForBuild) == ''">
      <Exec Command="&quot;$(MSBuildThisFileDirectory)\find_python.bat&quot; -q"
 diff --git a/PCbuild/pyshellext.vcxproj b/PCbuild/pyshellext.vcxproj
-index ea432d6..bb9f500 100644
+index ea432d6bc9a3f33f6f041144ed3bbd12ecb162fb..bb9f500c2912f929477fbed3ea81fd256ac17c70 100644
 --- a/PCbuild/pyshellext.vcxproj
 +++ b/PCbuild/pyshellext.vcxproj
 @@ -71,11 +71,12 @@
@@ -3033,7 +3033,7 @@ index ea432d6..bb9f500 100644
      <Link>
        <AdditionalDependencies>version.lib;shlwapi.lib;%(AdditionalDependencies)</AdditionalDependencies>
 diff --git a/PCbuild/python.props b/PCbuild/python.props
-index e255ac5..ce85dd5 100644
+index e255ac58c98d3ce14a7df66eaa24d3594f13d170..ce85dd5c86d9b9fe1f38e7afcd10121fa3c29461 100644
 --- a/PCbuild/python.props
 +++ b/PCbuild/python.props
 @@ -78,12 +78,12 @@
@@ -3070,7 +3070,7 @@ index e255ac5..ce85dd5 100644
      <!-- The version number for sys.winver -->
      <SysWinVer>$(FreethreadedSysWinVer)</SysWinVer>
 diff --git a/PCbuild/python.vcxproj b/PCbuild/python.vcxproj
-index 70dabaa..8d440be 100644
+index 70dabaa3c8bc02723407242bf0f3e91ded0d38d7..8d440be88b7b0187e439a3cfcf760618c0335170 100644
 --- a/PCbuild/python.vcxproj
 +++ b/PCbuild/python.vcxproj
 @@ -84,6 +84,8 @@
@@ -3211,7 +3211,7 @@ index 70dabaa..8d440be 100644
        <_PGORT Include="$(VCToolsInstallDir)bin\Hostx86\x86\pgort140.dll" Condition="$(Platform) == 'Win32'" />
        <_PGORT Include="$(VCToolsInstallDir)bin\Hostx64\x64\pgort140.dll" Condition="$(Platform) == 'x64'" />
 diff --git a/PCbuild/pythoncore.vcxproj b/PCbuild/pythoncore.vcxproj
-index 5099e44..9334615 100644
+index 5099e44020ec5008dd9c471ee52b58d182d23e62..933461569495170bca4b86fb0b0f6a2e27961c87 100644
 --- a/PCbuild/pythoncore.vcxproj
 +++ b/PCbuild/pythoncore.vcxproj
 @@ -69,11 +69,12 @@
@@ -3328,7 +3328,7 @@ index 5099e44..9334615 100644
      <Delete Files="@(VCRuntimeDLL->'$(OutDir)%(Filename)%(Extension)')" />
    </Target>
 diff --git a/PCbuild/pythoncore.vcxproj.filters b/PCbuild/pythoncore.vcxproj.filters
-index 0e6d42c..49086c2 100644
+index 0e6d42cc959ba5643d240ebbbe2c041adbc1b4de..49086c2dc144f925e15e9727192a2f1971888e61 100644
 --- a/PCbuild/pythoncore.vcxproj.filters
 +++ b/PCbuild/pythoncore.vcxproj.filters
 @@ -936,6 +936,20 @@
@@ -3392,7 +3392,7 @@ index 0e6d42c..49086c2 100644
    <ItemGroup>
      <ResourceCompile Include="..\PC\python_nt.rc">
 diff --git a/PCbuild/pythonw.vcxproj b/PCbuild/pythonw.vcxproj
-index c6a5b8c..31df340 100644
+index c6a5b8ce90a0d9b4a47589f738edad28560f4348..31df3402757a99cf140c2693b7ba6a1c41400bbe 100644
 --- a/PCbuild/pythonw.vcxproj
 +++ b/PCbuild/pythonw.vcxproj
 @@ -95,6 +95,7 @@
@@ -3418,7 +3418,7 @@ index c6a5b8c..31df340 100644
    <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
 diff --git a/PCbuild/pywlauncher.vcxproj b/PCbuild/pywlauncher.vcxproj
 deleted file mode 100644
-index 1694548..0000000
+index 1694548935a165304bf68fc172682bd2a90d60b2..0000000000000000000000000000000000000000
 --- a/PCbuild/pywlauncher.vcxproj
 +++ /dev/null
 @@ -1,114 +0,0 @@
@@ -3539,7 +3539,7 @@ index 1694548..0000000
 \ No newline at end of file
 diff --git a/PCbuild/pywlauncher.vcxproj.filters b/PCbuild/pywlauncher.vcxproj.filters
 deleted file mode 100644
-index f10f6d5..0000000
+index f10f6d5669e283c36336df9e1c230dfb8fa8afa3..0000000000000000000000000000000000000000
 --- a/PCbuild/pywlauncher.vcxproj.filters
 +++ /dev/null
 @@ -1,28 +0,0 @@
@@ -3573,7 +3573,7 @@ index f10f6d5..0000000
 -</Project>
 \ No newline at end of file
 diff --git a/PCbuild/readme.txt b/PCbuild/readme.txt
-index 84f81d9..f154e77 100644
+index 84f81d92ef95d0b07731847172ec669da6625fe1..f154e772750898f4d2fcdefc8ea8383ceee8ea5b 100644
 --- a/PCbuild/readme.txt
 +++ b/PCbuild/readme.txt
 @@ -13,10 +13,12 @@ Quick Start Guide
@@ -3689,7 +3689,7 @@ index 84f81d9..f154e77 100644
  
  
 diff --git a/PCbuild/regen.targets b/PCbuild/regen.targets
-index 742597f..95322d2 100644
+index 742597f5cb5ebd2385286e0a8fb75b7c7ab81e96..95322d242487d88d1e6561c37803b28404c3401c 100644
 --- a/PCbuild/regen.targets
 +++ b/PCbuild/regen.targets
 @@ -14,9 +14,9 @@
@@ -3705,7 +3705,7 @@ index 742597f..95322d2 100644
        <Format>h</Format>
      </_TokenOutputs>
 diff --git a/PCbuild/select.vcxproj b/PCbuild/select.vcxproj
-index d7448fd..93bffbe 100644
+index d7448fd4d72380309bb8c3d4cba128d2d601d242..93bffbeeb5f8e08aa5596b19abb6fd1a3c0925fe 100644
 --- a/PCbuild/select.vcxproj
 +++ b/PCbuild/select.vcxproj
 @@ -69,11 +69,12 @@
@@ -3742,7 +3742,7 @@ index d7448fd..93bffbe 100644
    <ItemGroup>
      <ClCompile Include="..\Modules\selectmodule.c" />
 diff --git a/PCbuild/sqlite3.vcxproj b/PCbuild/sqlite3.vcxproj
-index f12ec34..6441265 100644
+index f12ec348b37e297817e8fca04f8a0e33eb3c57e9..644126537a0d63ed93c53d52df48563b4bfa8679 100644
 --- a/PCbuild/sqlite3.vcxproj
 +++ b/PCbuild/sqlite3.vcxproj
 @@ -69,13 +69,15 @@
@@ -3774,7 +3774,7 @@ index f12ec34..6441265 100644
      <ResourceCompile>
        <PreprocessorDefinitions>SQLITE_VERSION=$(SqliteVersion);SQLITE_MAJOR_VERSION=$(SqliteMajorVersion);SQLITE_MINOR_VERSION=$(SqliteMinorVersion);SQLITE_MICRO_VERSION=$(SqliteMicroVersion);SQLITE_PATCH_VERSION=$(SqlitePatchVersion);%(PreprocessorDefinitions)</PreprocessorDefinitions>
 diff --git a/PCbuild/tcl.vcxproj b/PCbuild/tcl.vcxproj
-index ab68db9..d3b546f 100644
+index ab68db9210fbe40d6eed74aea534074762898087..d3b546f30a0b995224685270fbf126afe52185c7 100644
 --- a/PCbuild/tcl.vcxproj
 +++ b/PCbuild/tcl.vcxproj
 @@ -55,14 +55,15 @@
@@ -3796,7 +3796,7 @@ index ab68db9..d3b546f 100644
  nmake -f makefile.vc MACHINE=$(TclMachine) OPTS=$(TclOpts) $(TclDirs) $(DebugFlags) $(WarningsFlags) TCLSH_NATIVE="$(tclWin32Exe)" install-binaries install-libraries
  copy /Y ..\license.terms "$(OutDir)\tcllicense.terms"
 diff --git a/PCbuild/tcltk.props b/PCbuild/tcltk.props
-index 1ab8e96..6c9e25a 100644
+index 1ab8e96122aa2a999584ad6fbc7a40659f3e9bd5..6c9e25a0b91cde15b646786c6e9ac58289e96831 100644
 --- a/PCbuild/tcltk.props
 +++ b/PCbuild/tcltk.props
 @@ -2,7 +2,7 @@
@@ -3853,7 +3853,7 @@ index 1ab8e96..6c9e25a 100644
  
    <!--
 diff --git a/PCbuild/tk.vcxproj b/PCbuild/tk.vcxproj
-index b111969..53036f8 100644
+index b111969ca5de6c7c48922f051a2be3b8e9950125..53036f8ea6aacc1c4c51e3e3fc864bc443e7d16a 100644
 --- a/PCbuild/tk.vcxproj
 +++ b/PCbuild/tk.vcxproj
 @@ -56,8 +56,8 @@
@@ -3868,7 +3868,7 @@ index b111969..53036f8 100644
      <DebugFlags Condition="'$(Configuration)' == 'Debug'">DEBUGFLAGS="-wd4456 -wd4457 -wd4458 -wd4459 -wd4996"</DebugFlags>
      <WarningsFlags>WARNINGS="-W3 -wd4244 -wd4267 -wd4311 -wd4312 -wd4334"</WarningsFlags>
 diff --git a/PCbuild/unicodedata.vcxproj b/PCbuild/unicodedata.vcxproj
-index 781f938..6b05c72 100644
+index 781f938e2ab78e5c0d723e858624f76d91ee2338..6b05c72df15aeb2efa77b550413cb57b82b6fdbc 100644
 --- a/PCbuild/unicodedata.vcxproj
 +++ b/PCbuild/unicodedata.vcxproj
 @@ -70,11 +70,12 @@
@@ -3914,7 +3914,7 @@ index 781f938..6b05c72 100644
      <ClInclude Include="..\Modules\unicodename_db.h" />
 diff --git a/PCbuild/venvlauncher.vcxproj b/PCbuild/venvlauncher.vcxproj
 deleted file mode 100644
-index abaf3a9..0000000
+index abaf3a979af26816586e5de97d40d438b8ed1f42..0000000000000000000000000000000000000000
 --- a/PCbuild/venvlauncher.vcxproj
 +++ /dev/null
 @@ -1,118 +0,0 @@
@@ -4038,7 +4038,7 @@ index abaf3a9..0000000
 -</Project>
 diff --git a/PCbuild/venvlauncher.vcxproj.filters b/PCbuild/venvlauncher.vcxproj.filters
 deleted file mode 100644
-index bc98687..0000000
+index bc98687a6da0d3e0ffa234ccc41ce0419dfbefd9..0000000000000000000000000000000000000000
 --- a/PCbuild/venvlauncher.vcxproj.filters
 +++ /dev/null
 @@ -1,26 +0,0 @@
@@ -4071,7 +4071,7 @@ index bc98687..0000000
 \ No newline at end of file
 diff --git a/PCbuild/venvwlauncher.vcxproj b/PCbuild/venvwlauncher.vcxproj
 deleted file mode 100644
-index c58280d..0000000
+index c58280deb8abeb3ace17324c39aabff4ec4d9f0d..0000000000000000000000000000000000000000
 --- a/PCbuild/venvwlauncher.vcxproj
 +++ /dev/null
 @@ -1,118 +0,0 @@
@@ -4195,7 +4195,7 @@ index c58280d..0000000
 -</Project>
 diff --git a/PCbuild/venvwlauncher.vcxproj.filters b/PCbuild/venvwlauncher.vcxproj.filters
 deleted file mode 100644
-index 5193c38..0000000
+index 5193c38b12d53d5a8c8509cc2b072086b16054bf..0000000000000000000000000000000000000000
 --- a/PCbuild/venvwlauncher.vcxproj.filters
 +++ /dev/null
 @@ -1,26 +0,0 @@
@@ -4227,7 +4227,7 @@ index 5193c38..0000000
 -</Project>
 \ No newline at end of file
 diff --git a/PCbuild/winsound.vcxproj b/PCbuild/winsound.vcxproj
-index c26029b..d1a7f8d 100644
+index c26029b15a339f55f80d60d02e4c4ef625b4690b..d1a7f8d5ee52cf3b403522f88acb4eb82e8dc098 100644
 --- a/PCbuild/winsound.vcxproj
 +++ b/PCbuild/winsound.vcxproj
 @@ -71,11 +71,12 @@
@@ -4264,7 +4264,7 @@ index c26029b..d1a7f8d 100644
    <ItemGroup>
      <ClCompile Include="..\PC\winsound.c" />
 diff --git a/PCbuild/xxlimited.vcxproj b/PCbuild/xxlimited.vcxproj
-index 093e692..af77498 100644
+index 093e6920c0b76ce5fd6f4c04a1d389d0f7cffe9e..af7749828ff230a7f57fdb8e058610955dc071ba 100644
 --- a/PCbuild/xxlimited.vcxproj
 +++ b/PCbuild/xxlimited.vcxproj
 @@ -70,11 +70,12 @@
@@ -4300,7 +4300,7 @@ index 093e692..af77498 100644
        <AdditionalDependencies>wsock32.lib;%(AdditionalDependencies)</AdditionalDependencies>
      </Link>
 diff --git a/PCbuild/xxlimited_35.vcxproj b/PCbuild/xxlimited_35.vcxproj
-index 3f4d446..8c683ef 100644
+index 3f4d4463f24af075e790b29917384033a042e3a5..8c683efb20cded470b4d7f88922bf1e5e869efc5 100644
 --- a/PCbuild/xxlimited_35.vcxproj
 +++ b/PCbuild/xxlimited_35.vcxproj
 @@ -70,13 +70,14 @@
@@ -4383,7 +4383,7 @@ index 3f4d446..8c683ef 100644
 +  </Target>
  </Project>
 diff --git a/Tools/build/generate_sbom.py b/Tools/build/generate_sbom.py
-index f5a2f26..f48eb3f 100644
+index f5a2f26cbb085cd331a89185112f18dcd31bc386..f48eb3ff6c2ba93f6b25ec3529d3755369528bf2 100644
 --- a/Tools/build/generate_sbom.py
 +++ b/Tools/build/generate_sbom.py
 @@ -384,7 +384,7 @@ def create_externals_sbom() -> None:
@@ -4396,7 +4396,7 @@ index f5a2f26..f48eb3f 100644
          download_location_changed = download_location != package["downloadLocation"]
          package["downloadLocation"] = download_location
 diff --git a/Tools/msi/bundle/bootstrap/pythonba.vcxproj b/Tools/msi/bundle/bootstrap/pythonba.vcxproj
-index 4b38582..e982fdc 100644
+index 4b38582f0d31e51d9afb0cf5bc83a68c4c83240d..e982fdcd366a8b48964e65adb0820b2ab24f47cf 100644
 --- a/Tools/msi/bundle/bootstrap/pythonba.vcxproj
 +++ b/Tools/msi/bundle/bootstrap/pythonba.vcxproj
 @@ -27,6 +27,7 @@
@@ -4421,7 +4421,7 @@ index 4b38582..e982fdc 100644
      <ClCompile>
        <PreprocessorDefinitions Condition="$(BuildForPlatform) == 'ARM64'">ARM64=1;%(PreprocessorDefinitions)</PreprocessorDefinitions>
 diff --git a/Tools/msi/bundle/packagegroups/tcltk.wxs b/Tools/msi/bundle/packagegroups/tcltk.wxs
-index 0d029a9..dc8c1f6 100644
+index 0d029a90cd966edcb35f93c61ff11d1ea5d087f3..dc8c1f6c3bdfcd121a2490da6781d13dab1f6632 100644
 --- a/Tools/msi/bundle/packagegroups/tcltk.wxs
 +++ b/Tools/msi/bundle/packagegroups/tcltk.wxs
 @@ -12,26 +12,6 @@
@@ -4480,7 +4480,7 @@ index 0d029a9..dc8c1f6 100644
  </Wix>
 \ No newline at end of file
 diff --git a/Tools/msi/core/core_files.wxs b/Tools/msi/core/core_files.wxs
-index 145e147..564239a 100644
+index 145e1471247aa1ea5fef22bdb22ad7987825bccf..564239a82f9bedf72a9f599d57ecf97cc6af7a11 100644
 --- a/Tools/msi/core/core_files.wxs
 +++ b/Tools/msi/core/core_files.wxs
 @@ -2,30 +2,20 @@
@@ -4519,7 +4519,7 @@ index 145e147..564239a 100644
      </Fragment>
  </Wix>
 diff --git a/Tools/msi/dev/dev_files.wxs b/Tools/msi/dev/dev_files.wxs
-index 21f9c84..f7711ce 100644
+index 21f9c848cc6be585a9fda3f88429facaf06c161a..f7711ce2a9e7ad384d0353a094ab2c0221cafdd3 100644
 --- a/Tools/msi/dev/dev_files.wxs
 +++ b/Tools/msi/dev/dev_files.wxs
 @@ -21,12 +21,6 @@
@@ -4536,7 +4536,7 @@ index 21f9c84..f7711ce 100644
      </Fragment>
  </Wix>
 diff --git a/Tools/msi/exe/exe_files.wxs b/Tools/msi/exe/exe_files.wxs
-index 15bf6a0..ba46637 100644
+index 15bf6a06634bf208fd34a8817ad108ffc906cd5f..ba466378db9b85e74f140a78fcdfcee4692e5d31 100644
 --- a/Tools/msi/exe/exe_files.wxs
 +++ b/Tools/msi/exe/exe_files.wxs
 @@ -5,9 +5,6 @@
@@ -4569,7 +4569,7 @@ index 15bf6a0..ba46637 100644
      </Fragment>
      
 diff --git a/Tools/msi/get_externals.bat b/Tools/msi/get_externals.bat
-index c7c7e9f..ed27c8d 100644
+index c7c7e9f470bc250c8ddf1d490d2497463ece35ca..ed27c8d6272945aa1d905e5791eba6d3720f8ada 100644
 --- a/Tools/msi/get_externals.bat
 +++ b/Tools/msi/get_externals.bat
 @@ -30,7 +30,7 @@ if exist "%EXTERNALS_DIR%" (
@@ -4590,7 +4590,7 @@ index c7c7e9f..ed27c8d 100644
      )
  )
 diff --git a/Tools/msi/lib/lib_files.wxs b/Tools/msi/lib/lib_files.wxs
-index 4d44299..5bf2943 100644
+index 4d44299f783909934dea5c53333ee84d608af6cd..5bf2943fc718a93c84d3151f2e55b0a54e25e88f 100644
 --- a/Tools/msi/lib/lib_files.wxs
 +++ b/Tools/msi/lib/lib_files.wxs
 @@ -7,29 +7,23 @@
@@ -4671,7 +4671,7 @@ index 4d44299..5bf2943 100644
                  <File Name="sqlite3_d.dll" KeyPath="yes" />
              </Component>
 diff --git a/Tools/msi/tcltk/tcltk_files.wxs b/Tools/msi/tcltk/tcltk_files.wxs
-index 7c77847..e4061d6 100644
+index 7c7784741d9178d8ecfcec4fc1b62ff9406ef0ed..e4061d6609a1d0392721455d46554324d1c3c2c4 100644
 --- a/Tools/msi/tcltk/tcltk_files.wxs
 +++ b/Tools/msi/tcltk/tcltk_files.wxs
 @@ -1,49 +1,28 @@
@@ -4730,7 +4730,7 @@ index 7c77847..e4061d6 100644
      </Fragment>
  </Wix>
 diff --git a/Tools/msi/test/test_files.wxs b/Tools/msi/test/test_files.wxs
-index 6862a58..c6619ef 100644
+index 6862a5899db2bac59d46fe6b7a93fdc47c168b18..c6619efd8586caf303d1db483e8b0d34adaabe50 100644
 --- a/Tools/msi/test/test_files.wxs
 +++ b/Tools/msi/test/test_files.wxs
 @@ -4,9 +4,9 @@
@@ -4777,7 +4777,7 @@ index 6862a58..c6619ef 100644
  </Wix>
 diff --git a/build.bat b/build.bat
 new file mode 100644
-index 0000000..c402a70
+index 0000000000000000000000000000000000000000..c402a70ff4c7d9820d77336d6029265314bbed0d
 --- /dev/null
 +++ b/build.bat
 @@ -0,0 +1,138 @@

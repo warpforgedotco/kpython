@@ -9,8 +9,11 @@ README.md for the workflow.
   of `build/<series>/cpython` and run `export --series <series>`; `check`
   fails CI on anything `export` would not write.
 - Commit a series' patches and its `upstream.txt` together.
-- A fix that applies to several series goes into each series' patches;
-  `check` checks all of them.
+- Patches 0001-0011 are MonolithPy's changes and hold nothing else. Anything
+  that does something MonolithPy doesn't, such as a bug fix, is its own patch
+  after them; moving to a new release only resolves conflicts inside them.
+- A fix that applies to several series goes into each series' patches, at
+  the same number; `check` checks all of them.
 - When resolving a conflict against a new release, check what the files that
   merged cleanly now say too: `git am --3way` takes upstream's dependency
   version bumps silently, and the Windows build can only use versions that

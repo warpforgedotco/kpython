@@ -89,10 +89,10 @@ MonolithPy commits:
  Lib/__mp__/tools/rename_init.py         |   24 +
  Lib/__mp__/windows.py                   |  410 ++++++
  Lib/modulefinder.py                     |   43 +-
- Lib/pip.py                              |  481 +++++++
+ Lib/pip.py                              |  467 +++++++
  Lib/rebuildpython.py                    |  910 +++++++++++++
  Lib/wheel.py                            |  139 ++
- 18 files changed, 7362 insertions(+), 3 deletions(-)
+ 18 files changed, 7348 insertions(+), 3 deletions(-)
  create mode 100644 Lib/__init__.py
  create mode 100644 Lib/__mp__/__init__.py
  create mode 100644 Lib/__mp__/common.py
@@ -113,10 +113,10 @@ MonolithPy commits:
 
 diff --git a/Lib/__init__.py b/Lib/__init__.py
 new file mode 100644
-index 0000000..e69de29
+index 0000000000000000000000000000000000000000..e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
 diff --git a/Lib/__mp__/__init__.py b/Lib/__mp__/__init__.py
 new file mode 100644
-index 0000000..b14f5d0
+index 0000000000000000000000000000000000000000..b14f5d0bc15802c90e73f37f77ae973d1461db7d
 --- /dev/null
 +++ b/Lib/__mp__/__init__.py
 @@ -0,0 +1,9 @@
@@ -131,7 +131,7 @@ index 0000000..b14f5d0
 +
 diff --git a/Lib/__mp__/common.py b/Lib/__mp__/common.py
 new file mode 100644
-index 0000000..ba41e3a
+index 0000000000000000000000000000000000000000..ba41e3a4abd5c531e1d6581a3e0d8c5090519aa2
 --- /dev/null
 +++ b/Lib/__mp__/common.py
 @@ -0,0 +1,1608 @@
@@ -1745,7 +1745,7 @@ index 0000000..ba41e3a
 +        raise
 diff --git a/Lib/__mp__/darwin.py b/Lib/__mp__/darwin.py
 new file mode 100644
-index 0000000..f2c9da3
+index 0000000000000000000000000000000000000000..f2c9da30a6cee63cddad9eea6800cf1d09480617
 --- /dev/null
 +++ b/Lib/__mp__/darwin.py
 @@ -0,0 +1,163 @@
@@ -1914,7 +1914,7 @@ index 0000000..f2c9da3
 +        subprocess.run(["libtool", "-static", "-o", target_lib] + obj_list)
 diff --git a/Lib/__mp__/linux.py b/Lib/__mp__/linux.py
 new file mode 100644
-index 0000000..1fdafa9
+index 0000000000000000000000000000000000000000..1fdafa9bd5a149f2c94c285b7b3e8eb2d376fa98
 --- /dev/null
 +++ b/Lib/__mp__/linux.py
 @@ -0,0 +1,278 @@
@@ -2198,7 +2198,7 @@ index 0000000..1fdafa9
 +from .common import analyze_and_rename_library_symbols
 diff --git a/Lib/__mp__/metabuild.py b/Lib/__mp__/metabuild.py
 new file mode 100644
-index 0000000..de13f19
+index 0000000000000000000000000000000000000000..de13f19278e6c268e4094476f9d90454bef7e5d9
 --- /dev/null
 +++ b/Lib/__mp__/metabuild.py
 @@ -0,0 +1,54 @@
@@ -2258,7 +2258,7 @@ index 0000000..de13f19
 +managed_build = ManagedBackend()
 diff --git a/Lib/__mp__/packaging.py b/Lib/__mp__/packaging.py
 new file mode 100644
-index 0000000..5fd25d3
+index 0000000000000000000000000000000000000000..5fd25d3d7db418f27b5f1df036fecccd545f8c66
 --- /dev/null
 +++ b/Lib/__mp__/packaging.py
 @@ -0,0 +1,348 @@
@@ -2612,7 +2612,7 @@ index 0000000..5fd25d3
 +    return matched_source
 diff --git a/Lib/__mp__/tools/pyobjtools/LICENSE b/Lib/__mp__/tools/pyobjtools/LICENSE
 new file mode 100644
-index 0000000..aced3ef
+index 0000000000000000000000000000000000000000..aced3ef87efc0d916bd56514d9b0d1ee29c4a4df
 --- /dev/null
 +++ b/Lib/__mp__/tools/pyobjtools/LICENSE
 @@ -0,0 +1,374 @@
@@ -2992,7 +2992,7 @@ index 0000000..aced3ef
 +  defined by the Mozilla Public License, v. 2.0.
 diff --git a/Lib/__mp__/tools/pyobjtools/__init__.py b/Lib/__mp__/tools/pyobjtools/__init__.py
 new file mode 100644
-index 0000000..715cf79
+index 0000000000000000000000000000000000000000..715cf797b058fe087840336c91379d2b8021e013
 --- /dev/null
 +++ b/Lib/__mp__/tools/pyobjtools/__init__.py
 @@ -0,0 +1,5 @@
@@ -3003,7 +3003,7 @@ index 0000000..715cf79
 +from . import nm, objcopy, ar  # noqa: F401
 diff --git a/Lib/__mp__/tools/pyobjtools/ar.py b/Lib/__mp__/tools/pyobjtools/ar.py
 new file mode 100644
-index 0000000..fc3b3c5
+index 0000000000000000000000000000000000000000..fc3b3c5f152b52f37d16cf8fbf9c5fe379589550
 --- /dev/null
 +++ b/Lib/__mp__/tools/pyobjtools/ar.py
 @@ -0,0 +1,210 @@
@@ -3219,7 +3219,7 @@ index 0000000..fc3b3c5
 +        sys.exit(1)
 diff --git a/Lib/__mp__/tools/pyobjtools/nm.py b/Lib/__mp__/tools/pyobjtools/nm.py
 new file mode 100644
-index 0000000..2702585
+index 0000000000000000000000000000000000000000..2702585c7e035cdf06e588ad4e9640dba7f45692
 --- /dev/null
 +++ b/Lib/__mp__/tools/pyobjtools/nm.py
 @@ -0,0 +1,886 @@
@@ -4111,7 +4111,7 @@ index 0000000..2702585
 +            print(f"nm: {e}", file=sys.stderr)
 diff --git a/Lib/__mp__/tools/pyobjtools/objcopy.py b/Lib/__mp__/tools/pyobjtools/objcopy.py
 new file mode 100644
-index 0000000..9976358
+index 0000000000000000000000000000000000000000..9976358e49c4ede6156bb5dc62bf3cccd7e43044
 --- /dev/null
 +++ b/Lib/__mp__/tools/pyobjtools/objcopy.py
 @@ -0,0 +1,1423 @@
@@ -5540,7 +5540,7 @@ index 0000000..9976358
 +    print(f"Renamed {count} symbols")
 diff --git a/Lib/__mp__/tools/rename_init.py b/Lib/__mp__/tools/rename_init.py
 new file mode 100644
-index 0000000..de86428
+index 0000000000000000000000000000000000000000..de86428148d4ee0eb59ce9e92d518e90756830c5
 --- /dev/null
 +++ b/Lib/__mp__/tools/rename_init.py
 @@ -0,0 +1,24 @@
@@ -5570,7 +5570,7 @@ index 0000000..de86428
 +    main()
 diff --git a/Lib/__mp__/windows.py b/Lib/__mp__/windows.py
 new file mode 100644
-index 0000000..87d316c
+index 0000000000000000000000000000000000000000..87d316c2d26a083dabef5427fd3f0b4ec9a3c798
 --- /dev/null
 +++ b/Lib/__mp__/windows.py
 @@ -0,0 +1,410 @@
@@ -5985,7 +5985,7 @@ index 0000000..87d316c
 +</assembly>
 +"""
 diff --git a/Lib/modulefinder.py b/Lib/modulefinder.py
-index ac478ee..63ff11d 100644
+index ac478ee7f51722188a19eee4b7928ca54611bf30..63ff11d1f0a3c4b348f53228bce35910c3ac9c65 100644
 --- a/Lib/modulefinder.py
 +++ b/Lib/modulefinder.py
 @@ -99,6 +99,7 @@ def __init__(self, name, file=None, path=None):
@@ -6088,10 +6088,10 @@ index ac478ee..63ff11d 100644
          m.__path__ = m.__path__ + packagePathMap.get(fqname, [])
 diff --git a/Lib/pip.py b/Lib/pip.py
 new file mode 100644
-index 0000000..c593119
+index 0000000000000000000000000000000000000000..4a56e4eee75cf7ca4030cc7345d383771da2d4b5
 --- /dev/null
 +++ b/Lib/pip.py
-@@ -0,0 +1,481 @@
+@@ -0,0 +1,467 @@
 +import fnmatch
 +import json
 +import os
@@ -6305,30 +6305,24 @@ index 0000000..c593119
 +    return my_path
 +
 +
-+# pip 26 made build_env a package; the installer imports get_runnable_pip by
-+# name, so it has to be replaced there for build envs to run this pip.
-+import pip._internal.build_env.installer as _build_env_installer
++import pip._internal.build_env
 +
-+_build_env_installer.get_runnable_pip = get_runnable_pip
++pip._internal.build_env.get_runnable_pip = get_runnable_pip
 +
 +# Each build-isolation subprocess pip runs in its own process with a fresh
 +# MONOLITHPY_OVERLAY_PREFIXES env var. When pip creates a second build-env
 +# (e.g. for backend deps after build-system requires), the new subprocess
 +# doesn't inherit overlay prefixes registered by the previous subprocess.
 +# Fix: register the prefix in the *parent* pip's env before spawning the
-+# subprocess so it inherits via environment. Every build env class installs
-+# through one of these installers.
-+def _track_overlay_prefix(installer_class):
-+    orig_install = installer_class.install
++# subprocess so it inherits via environment.
++_orig_install_requirements = pip._internal.build_env.BuildEnvironment.install_requirements
 +
-+    def install(self, requirements, prefix, *, kind, for_req=None):
-+        rebuildpython._register_overlay_prefix(prefix.path)
-+        return orig_install(self, requirements, prefix, kind=kind, for_req=for_req)
++def _install_requirements_with_overlay_tracking(self, requirements, prefix_as_string, *, kind, for_req=None):
++    prefix = self._prefixes[prefix_as_string]
++    rebuildpython._register_overlay_prefix(prefix.path)
++    return _orig_install_requirements(self, requirements, prefix_as_string, kind=kind, for_req=for_req)
 +
-+    installer_class.install = install
-+
-+_track_overlay_prefix(_build_env_installer.SubprocessBuildEnvironmentInstaller)
-+_track_overlay_prefix(_build_env_installer.InprocessBuildEnvironmentInstaller)
++pip._internal.build_env.BuildEnvironment.install_requirements = _install_requirements_with_overlay_tracking
 +
 +import pip._internal.cli.req_command
 +
@@ -6354,10 +6348,8 @@ index 0000000..c593119
 +    warn_script_location=True,
 +    use_user_site=False,
 +    pycompile=True,
-+    **kwargs,
 +):
-+    # Newer pips pass more keyword arguments, such as script_executable.
-+    orig_install(self, root, home, prefix, warn_script_location, use_user_site, pycompile, **kwargs)
++    orig_install(self, root, home, prefix, warn_script_location, use_user_site, pycompile)
 +
 +    if prefix:
 +        rebuildpython._register_overlay_prefix(prefix)
@@ -6434,11 +6426,8 @@ index 0000000..c593119
 +import pip._internal.wheel_builder as _wb
 +_wb._should_cache = lambda req: not (req.editable or not req.source_dir)
 +
-+# Each unique wheel is extracted once; every subsequent install into a
-+# build-isolation env creates hardlinks from the cache. Entries are keyed by
-+# the wheel's content as well as its name: a wheel built locally from an sdist
-+# is named exactly like the index's prebuilt wheel for the same version.
-+import hashlib
++# Each unique wheel version is extracted once; every subsequent install into a
++# build-isolation env creates hardlinks from the cache.
 +import tempfile
 +import pip._internal.operations.install.wheel as _iw
 +
@@ -6452,10 +6441,8 @@ index 0000000..c593119
 +
 +def _cached_install_wheel(name, wheel_path, scheme, req_description,
 +                           pycompile=True, warn_script_location=True,
-+                           direct_url=None, requested=False, **kwargs):
-+    with open(wheel_path, "rb") as f:
-+        digest = hashlib.file_digest(f, "sha256").hexdigest()[:16]
-+    cache_dir = _WHEEL_CACHE_DIR / f"{pathlib.Path(wheel_path).stem}-{digest}"
++                           direct_url=None, requested=False):
++    cache_dir = _WHEEL_CACHE_DIR / pathlib.Path(wheel_path).stem
 +    cache_complete = cache_dir / _CACHE_COMPLETE
 +    is_hit = cache_complete.exists()
 +
@@ -6495,8 +6482,7 @@ index 0000000..c593119
 +
 +    try:
 +        _orig_install_wheel(name, wheel_path, scheme, req_description,
-+                            pycompile, warn_script_location, direct_url, requested,
-+                            **kwargs)
++                            pycompile, warn_script_location, direct_url, requested)
 +        if not is_hit:
 +            cache_complete.touch()
 +    finally:
@@ -6575,7 +6561,7 @@ index 0000000..c593119
 +    main()
 diff --git a/Lib/rebuildpython.py b/Lib/rebuildpython.py
 new file mode 100644
-index 0000000..d00bc78
+index 0000000000000000000000000000000000000000..d00bc7892650a1046b87d8ebdae0f1fc922900e4
 --- /dev/null
 +++ b/Lib/rebuildpython.py
 @@ -0,0 +1,910 @@
@@ -7491,7 +7477,7 @@ index 0000000..d00bc78
 +    run_rebuild()
 diff --git a/Lib/wheel.py b/Lib/wheel.py
 new file mode 100644
-index 0000000..c725314
+index 0000000000000000000000000000000000000000..c7253148c04a5d62cca03d8a361ed10300ff7139
 --- /dev/null
 +++ b/Lib/wheel.py
 @@ -0,0 +1,139 @@

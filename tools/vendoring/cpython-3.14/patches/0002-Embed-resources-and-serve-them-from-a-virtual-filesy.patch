@@ -28,10 +28,10 @@ MonolithPy commits:
   5b721548b2 Add some missing headers for the wide char case.
 ---
  Embedded/.gitignore                         |    7 +
- Embedded/mp_embed.c                         | 3813 +++++++++++++++++++
+ Embedded/mp_embed.c                         | 3802 +++++++++++++++++++
  Embedded/mp_embed.cpp                       |  142 +
  Include/internal/pycore_fileutils_windows.h |   28 +-
- Include/mp_embed.h                          | 2015 ++++++++++
+ Include/mp_embed.h                          | 2014 ++++++++++
  Lib/mkembeddata.py                          |  568 +++
  Lib/rebuildembed.py                         |   39 +
  Lib/zipfile/__init__.py                     |  206 +
@@ -39,7 +39,7 @@ MonolithPy commits:
  tests/mp_embed/test_mp_embed.c              |  562 +++
  tests/mp_embed/test_mp_embed.cpp            |  363 ++
  tests/mp_embed/wsl_run.sh                   |   68 +
- 12 files changed, 7873 insertions(+), 22 deletions(-)
+ 12 files changed, 7861 insertions(+), 22 deletions(-)
  create mode 100644 Embedded/.gitignore
  create mode 100644 Embedded/mp_embed.c
  create mode 100644 Embedded/mp_embed.cpp
@@ -53,7 +53,7 @@ MonolithPy commits:
 
 diff --git a/Embedded/.gitignore b/Embedded/.gitignore
 new file mode 100644
-index 0000000..7b628ff
+index 0000000000000000000000000000000000000000..7b628fff66d58077c7765df09c460d333f97e38c
 --- /dev/null
 +++ b/Embedded/.gitignore
 @@ -0,0 +1,7 @@
@@ -67,10 +67,10 @@ index 0000000..7b628ff
 \ No newline at end of file
 diff --git a/Embedded/mp_embed.c b/Embedded/mp_embed.c
 new file mode 100644
-index 0000000..6a9fc9f
+index 0000000000000000000000000000000000000000..1a8af72d40da26f67eed6fd80a91ecceb267c53f
 --- /dev/null
 +++ b/Embedded/mp_embed.c
-@@ -0,0 +1,3813 @@
+@@ -0,0 +1,3802 @@
 +#define MONOLITHPY_EMBED_BUILD
 +#define _FILE_OFFSET_BITS 64
 +#include "mp_embed.h"
@@ -1398,23 +1398,16 @@ index 0000000..6a9fc9f
 +
 +MP_DECL(EFILE*) mp_freopen(const char *filename, const char *mode, void *e) {
 +  if (MP_FOREIGN_PTR) {
-+    FILE* f = freopen(filename, mode, (FILE*)e);
-+    if (f == NULL)
-+      return NULL;
-+
-+    EFILE* ne = (EFILE*)calloc(1, sizeof *ne);
-+    ne->handle_type = EHANDLE_NATIVE;
-+    ne->f = f;
-+    return ne;
++    EFILE* e = (EFILE*)calloc(1, sizeof *e);
++    e->handle_type = EHANDLE_NATIVE;
++    e->f = freopen(filename, mode, (FILE*)e);
++    return e;
 +  }
 +  if (((EFILE*)e)->handle_type == EHANDLE_NATIVE) {
-+    // freopen reuses the stream, so the wrapper stays the caller's.
-+    FILE* f = freopen(filename, mode, ((EFILE*)e)->f);
-+    if (f == NULL)
-+      return NULL;
-+
-+    ((EFILE*)e)->f = f;
-+    return (EFILE*)e;
++    EFILE* e = (EFILE*)calloc(1, sizeof *e);
++    e->handle_type = EHANDLE_NATIVE;
++    e->f = freopen(filename, mode, ((EFILE*)e)->f);
++    return e;
 +  }
 +
 +  return NULL;
@@ -2122,13 +2115,9 @@ index 0000000..6a9fc9f
 +  }
 +
 +  // If this is not a virtual fd, fallback.
-+  FILE* f = fdopen(fd, mode);
-+  if (f == NULL)
-+    return NULL;
-+
 +  EFILE* e = (EFILE*)calloc(1, sizeof *e);
 +  e->handle_type = EHANDLE_NATIVE;
-+  e->f = f;
++  e->f = fdopen(fd, mode);
 +  return e;
 +}
 +
@@ -3886,7 +3875,7 @@ index 0000000..6a9fc9f
 +#endif
 diff --git a/Embedded/mp_embed.cpp b/Embedded/mp_embed.cpp
 new file mode 100644
-index 0000000..4ebb7ca
+index 0000000000000000000000000000000000000000..4ebb7ca09f9c64594f16c9fc2d26bac923ea9884
 --- /dev/null
 +++ b/Embedded/mp_embed.cpp
 @@ -0,0 +1,142 @@
@@ -4033,7 +4022,7 @@ index 0000000..4ebb7ca
 +
 +#endif  /* _WIN32 */
 diff --git a/Include/internal/pycore_fileutils_windows.h b/Include/internal/pycore_fileutils_windows.h
-index b79aa9f..7e2b9c4 100644
+index b79aa9fb4653765cb7f171ade2b1570b5c451e9d..7e2b9c43c9b34c41471baee097c80d9d664f745b 100644
 --- a/Include/internal/pycore_fileutils_windows.h
 +++ b/Include/internal/pycore_fileutils_windows.h
 @@ -51,28 +51,12 @@ static inline BOOL _Py_GetFileInformationByName(
@@ -4073,10 +4062,10 @@ index b79aa9f..7e2b9c4 100644
  static inline BOOL _Py_GetFileInformationByName_ErrorIsTrustworthy(int error)
 diff --git a/Include/mp_embed.h b/Include/mp_embed.h
 new file mode 100644
-index 0000000..16bad32
+index 0000000000000000000000000000000000000000..8f9342cca2333ac556757c4f236f513bd6d61fae
 --- /dev/null
 +++ b/Include/mp_embed.h
-@@ -0,0 +1,2015 @@
+@@ -0,0 +1,2014 @@
 +/*
 +# mp_embed
 +# Inspired by c-embed by nicholas mcdonald 2022
@@ -5140,11 +5129,10 @@ index 0000000..16bad32
 + * exactly as before, and a subsequent fread/fclose hits our intercepts. */
 +
 +#ifdef __linux
-+/* Standard streams. These are glibc's own FILE objects, renamed while
-+ * <stdio.h> was included; declare them with glibc's type, as with fopen(). */
-+extern FILE *stdin;		/* Standard input stream.  */
-+extern FILE *stdout;		/* Standard output stream.  */
-+extern FILE *stderr;		/* Standard error output stream.  */
++/* Standard streams.  */
++extern EFILE *stdin;		/* Standard input stream.  */
++extern EFILE *stdout;		/* Standard output stream.  */
++extern EFILE *stderr;		/* Standard error output stream.  */
 +#endif  /* __linux */
 +
 +/* File Opening and Closing */
@@ -6094,7 +6082,7 @@ index 0000000..16bad32
 +#endif  /* MONOLITHPYEMBED */
 diff --git a/Lib/mkembeddata.py b/Lib/mkembeddata.py
 new file mode 100644
-index 0000000..9f65dfb
+index 0000000000000000000000000000000000000000..9f65dfb1ad4caed90e63a5b56ba2336a3e71efa9
 --- /dev/null
 +++ b/Lib/mkembeddata.py
 @@ -0,0 +1,568 @@
@@ -6668,7 +6656,7 @@ index 0000000..9f65dfb
 +    main()
 diff --git a/Lib/rebuildembed.py b/Lib/rebuildembed.py
 new file mode 100644
-index 0000000..978cb1c
+index 0000000000000000000000000000000000000000..978cb1ca227efc2ff23b26ed6c419812481de60e
 --- /dev/null
 +++ b/Lib/rebuildembed.py
 @@ -0,0 +1,39 @@
@@ -6712,7 +6700,7 @@ index 0000000..978cb1c
 +    out_lib_path = os.path.abspath(sys.argv[2])
 +    main()
 diff --git a/Lib/zipfile/__init__.py b/Lib/zipfile/__init__.py
-index 43bf220..4aaea18 100644
+index 43bf2200352427c448847a2e93bc75cea12df1c1..4aaea18824a4156ec0f2081c309035d85944f82f 100644
 --- a/Lib/zipfile/__init__.py
 +++ b/Lib/zipfile/__init__.py
 @@ -1715,6 +1715,144 @@ def read(self, name, pwd=None):
@@ -6937,7 +6925,7 @@ index 43bf220..4aaea18 100644
          if isinstance(zinfo_or_directory_name, ZipInfo):
 diff --git a/tests/mp_embed/build_test_tree.py b/tests/mp_embed/build_test_tree.py
 new file mode 100644
-index 0000000..36395c3
+index 0000000000000000000000000000000000000000..36395c3663c0ddbefc46a4b1f08be6a77daabc8e
 --- /dev/null
 +++ b/tests/mp_embed/build_test_tree.py
 @@ -0,0 +1,84 @@
@@ -7027,7 +7015,7 @@ index 0000000..36395c3
 +    main()
 diff --git a/tests/mp_embed/test_mp_embed.c b/tests/mp_embed/test_mp_embed.c
 new file mode 100644
-index 0000000..5e7beb6
+index 0000000000000000000000000000000000000000..5e7beb6a24bde8f3c8b3fbdb35c6bd894d64117d
 --- /dev/null
 +++ b/tests/mp_embed/test_mp_embed.c
 @@ -0,0 +1,562 @@
@@ -7595,7 +7583,7 @@ index 0000000..5e7beb6
 +}
 diff --git a/tests/mp_embed/test_mp_embed.cpp b/tests/mp_embed/test_mp_embed.cpp
 new file mode 100644
-index 0000000..ba623aa
+index 0000000000000000000000000000000000000000..ba623aa3f78a42c7f6c32ec48918720c6aa2921e
 --- /dev/null
 +++ b/tests/mp_embed/test_mp_embed.cpp
 @@ -0,0 +1,363 @@
@@ -7964,7 +7952,7 @@ index 0000000..ba623aa
 +}
 diff --git a/tests/mp_embed/wsl_run.sh b/tests/mp_embed/wsl_run.sh
 new file mode 100644
-index 0000000..ee4b8fd
+index 0000000000000000000000000000000000000000..ee4b8fd0adaf3488afaa5218a36c443812037e16
 --- /dev/null
 +++ b/tests/mp_embed/wsl_run.sh
 @@ -0,0 +1,68 @@

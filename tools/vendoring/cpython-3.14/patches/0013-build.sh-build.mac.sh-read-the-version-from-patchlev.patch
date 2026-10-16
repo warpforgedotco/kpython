@@ -1,0 +1,58 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Kevin Turcios <turcioskevinr@gmail.com>
+Date: Fri, 16 Oct 2026 18:35:37 -0500
+Subject: [PATCH] build.sh, build.mac.sh: read the version from patchlevel.h
+
+The scripts took the X.Y version from the git branch name, which is the
+version only on MonolithPy's own branches: on any other checkout they
+installed to pythonkpython. Read PY_VERSION from Include/patchlevel.h.
+build.mac.sh also uses it before its default target, which never had it.
+
+Co-authored-by: wtfyd-agent[bot] <328989958+wtfyd-agent[bot]@users.noreply.github.com>
+---
+ build.mac.sh | 8 +++++---
+ build.sh     | 5 +++--
+ 2 files changed, 8 insertions(+), 5 deletions(-)
+
+diff --git a/build.mac.sh b/build.mac.sh
+index 8378bf21ad08d5e766f3831450d864cc870a7a0c..3a43c0a7140bc23bfae36b67f1f3272684e1f8b2 100755
+--- a/build.mac.sh
++++ b/build.mac.sh
+@@ -70,6 +70,11 @@ fi
+ export CC
+ export CXX
+ 
++# The X.Y version, from the source rather than the branch name, so that any
++# checkout of it builds.
++long_version=$(sed -n -e 's/^#define PY_VERSION *"\([0-9]*\.[0-9]*\).*/\1/p' Include/patchlevel.h)
++short_version=$(echo $long_version | sed -e 's#\.##')
++
+ # Have this as a standard path. We are not yet relocatable, but that will come hopefully.
+ target=~/Library/MonolithPy${short_version}-$arch
+ 
+@@ -387,9 +392,6 @@ cd ..
+ 
+ 
+ 
+-long_version=$(git branch --show-current 2>/dev/null || git symbolic-ref --short HEAD)
+-long_version=$(echo $long_version | sed -e 's#-.*##')
+-short_version=$(echo $long_version | sed -e 's#\.##')
+ 
+ cp Modules/Setup.macos Modules/Setup
+ 
+diff --git a/build.sh b/build.sh
+index 98661b92cb1db551d4bb13f59a5a14a6f62f67b6..5fb9e4d1302b74ca4024c2d8c7aa2c3a2508fe0e 100755
+--- a/build.sh
++++ b/build.sh
+@@ -541,8 +541,9 @@ fi
+ 
+ cd ..
+ 
+-long_version=$(git branch --show-current 2>/dev/null || git symbolic-ref --short HEAD)
+-long_version=$(echo $long_version | sed -e 's#-.*##')
++# The X.Y version, from the source rather than the branch name, so that any
++# checkout of it builds.
++long_version=$(sed -n -e 's/^#define PY_VERSION *"\([0-9]*\.[0-9]*\).*/\1/p' Include/patchlevel.h)
+ short_version=$(echo $long_version | sed -e 's#\.##')
+ 
+ target=/opt/monolithpy${short_version}

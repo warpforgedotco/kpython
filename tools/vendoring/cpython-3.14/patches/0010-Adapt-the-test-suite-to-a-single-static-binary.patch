@@ -27,7 +27,7 @@ MonolithPy commits:
  create mode 100644 tests/python_smoke.py
 
 diff --git a/Lib/test/libregrtest/utils.py b/Lib/test/libregrtest/utils.py
-index 68ea34e..157c8c0 100644
+index 68ea34e21af01408808a188180b1a225514924fb..157c8c0c69a3811810dfb3c37ff3be12c803d1e9 100644
 --- a/Lib/test/libregrtest/utils.py
 +++ b/Lib/test/libregrtest/utils.py
 @@ -416,16 +416,18 @@ def get_temp_dir(tmp_dir: StrPath | None = None) -> StrPath:
@@ -59,7 +59,7 @@ index 68ea34e..157c8c0 100644
              else:
                  # WASI platform
 diff --git a/Lib/test/support/script_helper.py b/Lib/test/support/script_helper.py
-index 46ce950..3efe2bb 100644
+index 46ce950433ddf64726630e2e6ef679d8eefab116..3efe2bb2efbb218904cd33d5bed8b16772cf5e01 100644
 --- a/Lib/test/support/script_helper.py
 +++ b/Lib/test/support/script_helper.py
 @@ -162,6 +162,9 @@ def run_python_until_end(*args, **env_vars):
@@ -81,7 +81,7 @@ index 46ce950..3efe2bb 100644
  
  
 diff --git a/Lib/test/test_exceptions.py b/Lib/test/test_exceptions.py
-index 5a5cc6b..de6bab0 100644
+index 5a5cc6b3e7ddce4a50a14725873de4cebe328f45..de6bab0cf351ab6b38d06f00af88be05a92d22f0 100644
 --- a/Lib/test/test_exceptions.py
 +++ b/Lib/test/test_exceptions.py
 @@ -456,7 +456,7 @@ def test_WindowsError(self):
@@ -94,7 +94,7 @@ index 5a5cc6b..de6bab0 100644
          ctypes = import_module('ctypes')
          # this error code has no message, Python formats it as hexadecimal
 diff --git a/Lib/test/test_posix.py b/Lib/test/test_posix.py
-index 03538a9..047fb7b 100644
+index 03538a940cb363560226ece5a6a3d8d031c1724a..047fb7bb9d6052fe0a840f62b69ff03739779894 100644
 --- a/Lib/test/test_posix.py
 +++ b/Lib/test/test_posix.py
 @@ -2227,7 +2227,7 @@ def test_posix_spawnp(self):
@@ -107,7 +107,7 @@ index 03538a9..047fb7b 100644
          os.symlink(sys.executable, program_fullpath)
  
 diff --git a/Lib/test/test_urllib2.py b/Lib/test/test_urllib2.py
-index 9499814..de7902e 100644
+index 94998145b40c7c1e6192cce99732f3227e0e858e..de7902e6236b62d9a56ae5108a574bc8bc12f5c0 100644
 --- a/Lib/test/test_urllib2.py
 +++ b/Lib/test/test_urllib2.py
 @@ -1199,8 +1199,8 @@ def test_http_doubleslash(self):
@@ -123,7 +123,7 @@ index 9499814..de7902e 100644
              ds_req.set_proxy("someproxy:3128", None)
 diff --git a/tests/python_smoke.py b/tests/python_smoke.py
 new file mode 100644
-index 0000000..7bd7229
+index 0000000000000000000000000000000000000000..7bd722938ae229e52d0b8f218b2e4b445e595a00
 --- /dev/null
 +++ b/tests/python_smoke.py
 @@ -0,0 +1,214 @@

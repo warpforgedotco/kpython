@@ -1,0 +1,37 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Kevin Turcios <turcioskevinr@gmail.com>
+Date: Fri, 16 Oct 2026 18:35:37 -0500
+Subject: [PATCH] mp_embed.h: declare the Linux standard streams as FILE *
+
+On Linux, mp_embed.h redeclared stdin, stdout and stderr as EFILE *,
+though they are glibc's FILE objects and the header's own design is
+that fopen() and friends return FILE *. build.sh includes mp_embed.h
+in every source file of several dependencies, which then passed an
+EFILE * where a FILE * is expected. GCC 14 made that an error: OpenSSL
+3.5.7's apps/lib/apps.c failed to build with GCC 15.2.
+
+Co-authored-by: wtfyd-agent[bot] <328989958+wtfyd-agent[bot]@users.noreply.github.com>
+---
+ Include/mp_embed.h | 9 +++++----
+ 1 file changed, 5 insertions(+), 4 deletions(-)
+
+diff --git a/Include/mp_embed.h b/Include/mp_embed.h
+index 8f9342cca2333ac556757c4f236f513bd6d61fae..16bad32b3c3be8c6df7fcf41e9d81663a9332ffd 100644
+--- a/Include/mp_embed.h
++++ b/Include/mp_embed.h
+@@ -1061,10 +1061,11 @@ MP_DECL(void) mp_rewinddir(DIR *dirp);
+  * exactly as before, and a subsequent fread/fclose hits our intercepts. */
+ 
+ #ifdef __linux
+-/* Standard streams.  */
+-extern EFILE *stdin;		/* Standard input stream.  */
+-extern EFILE *stdout;		/* Standard output stream.  */
+-extern EFILE *stderr;		/* Standard error output stream.  */
++/* Standard streams. These are glibc's own FILE objects, renamed while
++ * <stdio.h> was included; declare them with glibc's type, as with fopen(). */
++extern FILE *stdin;		/* Standard input stream.  */
++extern FILE *stdout;		/* Standard output stream.  */
++extern FILE *stderr;		/* Standard error output stream.  */
+ #endif  /* __linux */
+ 
+ /* File Opening and Closing */

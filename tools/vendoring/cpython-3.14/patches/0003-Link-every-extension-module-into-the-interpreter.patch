@@ -61,7 +61,7 @@ MonolithPy commits:
  delete mode 100644 Python/dynload_win.c
 
 diff --git a/Include/Python.h b/Include/Python.h
-index db8165e..d7aebfe 100644
+index db8165e4b2e858343967e94b4a963ced04e0da30..d7aebfe1be85d93dbeead1082636048edea1a08f 100644
 --- a/Include/Python.h
 +++ b/Include/Python.h
 @@ -5,15 +5,19 @@
@@ -103,7 +103,7 @@ index db8165e..d7aebfe 100644
 +
  #endif /* !Py_PYTHON_H */
 diff --git a/Include/exports.h b/Include/exports.h
-index 0c646d5..ebe482d 100644
+index 0c646d5beb6ad6be5e04b90a0031a10c8f610896..ebe482d6f7977c13d6655db8139719979fba066e 100644
 --- a/Include/exports.h
 +++ b/Include/exports.h
 @@ -25,7 +25,8 @@
@@ -127,7 +127,7 @@ index 0c646d5..ebe482d 100644
  #               if defined(Py_BUILD_CORE) && !defined(Py_BUILD_CORE_MODULE)
  #                       define PyAPI_FUNC(RTYPE) Py_EXPORTED_SYMBOL RTYPE
 diff --git a/Include/internal/pycore_importdl.h b/Include/internal/pycore_importdl.h
-index 525a16f..bde0c99 100644
+index 525a16f6b97274668ac9b4f8b4fd90502c8f10dd..bde0c99ef02b319f4507011eb0bd3fb59619a720 100644
 --- a/Include/internal/pycore_importdl.h
 +++ b/Include/internal/pycore_importdl.h
 @@ -120,13 +120,13 @@ typedef FARPROC dl_funcptr;
@@ -150,7 +150,7 @@ index 525a16f..bde0c99 100644
  typedef void (*dl_funcptr)(void);
 diff --git a/Include/staticinit.h b/Include/staticinit.h
 new file mode 100644
-index 0000000..e064927
+index 0000000000000000000000000000000000000000..e064927a71d186cf4b1aa28e77a78eb53c2fe22a
 --- /dev/null
 +++ b/Include/staticinit.h
 @@ -0,0 +1,72 @@
@@ -227,7 +227,7 @@ index 0000000..e064927
 +
 +#endif // !Py_STATICINIT_H
 diff --git a/Lib/ctypes/__init__.py b/Lib/ctypes/__init__.py
-index 1aeb21e..345a4bb 100644
+index 1aeb21eec7e0874e8ee3f82f28279df2b9ad799e..345a4bbb524f70780936f787734da5d3bf90267a 100644
 --- a/Lib/ctypes/__init__.py
 +++ b/Lib/ctypes/__init__.py
 @@ -558,16 +558,14 @@ def LoadLibrary(self, name):
@@ -256,7 +256,7 @@ index 1aeb21e..345a4bb 100644
  
  if _os.name == "nt":
 diff --git a/Lib/importlib/_bootstrap.py b/Lib/importlib/_bootstrap.py
-index 9d911e1..0d9d2ea 100644
+index 9d911e1dcaba61d4846c151317801f5719a6f4cd..0d9d2ea9e55a7344c3f1c71fa1b894ba0ab41629 100644
 --- a/Lib/importlib/_bootstrap.py
 +++ b/Lib/importlib/_bootstrap.py
 @@ -1020,6 +1020,13 @@ def is_package(cls, fullname):
@@ -274,7 +274,7 @@ index 9d911e1..0d9d2ea 100644
  
  
 diff --git a/Makefile.pre.in b/Makefile.pre.in
-index 7ca65dd..1c49a62 100644
+index 7ca65dddb9e8b8bf14d75bc6d2b23c7131b2b8dd..1c49a626a89292d8de642a3b8b5dc04a4225f591 100644
 --- a/Makefile.pre.in
 +++ b/Makefile.pre.in
 @@ -36,14 +36,13 @@ abs_builddir=	@abs_builddir@
@@ -562,7 +562,7 @@ index 7ca65dd..1c49a62 100644
  	$(INSTALL_DATA) Makefile $(DESTDIR)$(LIBPL)/Makefile
  	$(INSTALL_DATA) $(srcdir)/Modules/Setup $(DESTDIR)$(LIBPL)/Setup
 diff --git a/Modules/Setup b/Modules/Setup
-index a066982..7eaffaf 100644
+index a066982df1ae866d40eb8d1f3921eee116507897..7eaffaf57e4d1161a8bfc25527d33186efd83ce9 100644
 --- a/Modules/Setup
 +++ b/Modules/Setup
 @@ -127,97 +127,102 @@ PYTHONPATH=$(COREPYTHONPATH)
@@ -829,7 +829,7 @@ index a066982..7eaffaf 100644
  # _codecs_jp _codecs_kr _codecs_tw unicodedata
 diff --git a/Modules/Setup.macos b/Modules/Setup.macos
 new file mode 100644
-index 0000000..2f3eecf
+index 0000000000000000000000000000000000000000..2f3eecf03cf84747e0b7876082b63da200a81f71
 --- /dev/null
 +++ b/Modules/Setup.macos
 @@ -0,0 +1,315 @@
@@ -1149,7 +1149,7 @@ index 0000000..2f3eecf
 +# _sqlite3 _tkinter _curses pyexpat
 +# _codecs_jp _codecs_kr _codecs_tw unicodedata
 diff --git a/Modules/Setup.stdlib.in b/Modules/Setup.stdlib.in
-index 8495235..21a17d1 100644
+index 8495235cd3ef5ec46e295dabff5f99cf775bc2bf..21a17d1e3149fb2ee3ea96d45709100f0b1132c9 100644
 --- a/Modules/Setup.stdlib.in
 +++ b/Modules/Setup.stdlib.in
 @@ -1,192 +1,6 @@
@@ -1350,7 +1350,7 @@ index 8495235..21a17d1 100644
 -@MODULE_XXLIMITED_TRUE@xxlimited xxlimited.c
 -@MODULE_XXLIMITED_35_TRUE@xxlimited_35 xxlimited_35.c
 diff --git a/Modules/_decimal/_decimal.c b/Modules/_decimal/_decimal.c
-index bead9b9..b1e669d 100644
+index bead9b99309bddf5134784b7506b913e7ea686b7..b1e669d146c726f5909b2c2d0bcc1154a47e14e6 100644
 --- a/Modules/_decimal/_decimal.c
 +++ b/Modules/_decimal/_decimal.c
 @@ -986,7 +986,7 @@ context_setemax(PyObject *self, PyObject *value, void *Py_UNUSED(closure))
@@ -1399,7 +1399,7 @@ index bead9b9..b1e669d 100644
    { "_unsafe_setprec", context_unsafe_setprec, METH_O, NULL },
    { "_unsafe_setemin", context_unsafe_setemin, METH_O, NULL },
 diff --git a/Modules/_tkinter.c b/Modules/_tkinter.c
-index 9b13c7a..746b29b 100644
+index 9b13c7ace7f4f29fb2a28ee939c988a0cda57200..746b29b6587ba2b9457c88f4124504b0525fce48 100644
 --- a/Modules/_tkinter.c
 +++ b/Modules/_tkinter.c
 @@ -48,6 +48,8 @@ Copyright (C) 1994 Steen Lumholt.
@@ -1421,7 +1421,7 @@ index 9b13c7a..746b29b 100644
  
  #if TK_HEX_VERSION < 0x0805020c
 diff --git a/Modules/makesetup b/Modules/makesetup
-index 9205cec..7d42157 100755
+index 9205cecd6124d07a16bd08e619459109dfd6574c..7d42157a5225424919b401e4c9128ce20e9bea03 100755
 --- a/Modules/makesetup
 +++ b/Modules/makesetup
 @@ -125,7 +125,7 @@ sed -e 's/[ 	]*#.*//' -e '/^[ 	]*$/d' |
@@ -1434,7 +1434,7 @@ index 9205cec..7d42157 100755
  		'*noobjects*')
  			case $noobjects in
 diff --git a/Modules/overlapped.c b/Modules/overlapped.c
-index bf29afa..9763dcd 100644
+index bf29afabb95573016a9833ec2025774d2ec91599..9763dcdef74aec334469ef68110c7abfd4221278 100644
 --- a/Modules/overlapped.c
 +++ b/Modules/overlapped.c
 @@ -34,6 +34,9 @@
@@ -1448,7 +1448,7 @@ index bf29afa..9763dcd 100644
  class pointer_converter(CConverter):
      format_unit = '"F_POINTER"'
 diff --git a/Modules/tkappinit.c b/Modules/tkappinit.c
-index 1075ccf..438d59c 100644
+index 1075ccf24d448772363b8337370e162249765e94..438d59c3bd3bc54a9f5b4d06bb07c39e7baae6b9 100644
 --- a/Modules/tkappinit.c
 +++ b/Modules/tkappinit.c
 @@ -13,8 +13,10 @@
@@ -1482,7 +1482,7 @@ index 1075ccf..438d59c 100644
          /* XXX TkImaging_Init() doesn't have the right prototype */
 diff --git a/PC/dl_nt.c b/PC/dl_nt.c
 deleted file mode 100644
-index 7f17ee1..0000000
+index 7f17ee168727f0e80587cbc8968c1f9507361468..0000000000000000000000000000000000000000
 --- a/PC/dl_nt.c
 +++ /dev/null
 @@ -1,36 +0,0 @@
@@ -1523,7 +1523,7 @@ index 7f17ee1..0000000
 -
 -#endif /* Py_ENABLE_SHARED */
 diff --git a/PC/pyconfig.h b/PC/pyconfig.h
-index bb0c896..e437a6c 100644
+index bb0c89651ab4dc4bfc853f5b855280b792a72b73..e437a6cc3c6c07563beede39c8c9ccd906f2655d 100644
 --- a/PC/pyconfig.h
 +++ b/PC/pyconfig.h
 @@ -556,7 +556,7 @@ Py_NO_ENABLE_SHARED to find out.  Also support MS_NO_COREDLL for b/w compat */
@@ -1536,7 +1536,7 @@ index bb0c896..e437a6c 100644
  /* Define if you have ftime.  */
  #define HAVE_FTIME
 diff --git a/Programs/python.c b/Programs/python.c
-index 84148f7..d814038 100644
+index 84148f7767a7e3c4bc2c4f36c996931e3bbac184..d81403886c9a8bf94820095ca1832bcf2db98c94 100644
 --- a/Programs/python.c
 +++ b/Programs/python.c
 @@ -2,16 +2,23 @@
@@ -1565,7 +1565,7 @@ index 84148f7..d814038 100644
  #endif
 diff --git a/Python/dynload_win.c b/Python/dynload_win.c
 deleted file mode 100644
-index 6324063..0000000
+index 6324063401e51f3b8abf8e08f5f44ece81e7117a..0000000000000000000000000000000000000000
 --- a/Python/dynload_win.c
 +++ /dev/null
 @@ -1,329 +0,0 @@
@@ -1899,7 +1899,7 @@ index 6324063..0000000
 -    return p;
 -}
 diff --git a/Python/import.c b/Python/import.c
-index fded9a3..c7b3cc6 100644
+index fded9a3e849f67cad3c24ab6912e21c0bae79362..c7b3cc69d4db2fdc4ad8aed42c820e45d817596a 100644
 --- a/Python/import.c
 +++ b/Python/import.c
 @@ -4476,6 +4476,14 @@ _imp_extension_suffixes_impl(PyObject *module)
@@ -1937,7 +1937,7 @@ index fded9a3..c7b3cc6 100644
      if (_PyImport_CheckGILForModule(mod, info.name) < 0) {
          Py_CLEAR(mod);
 diff --git a/Python/sysmodule.c b/Python/sysmodule.c
-index eeb9ef2..163215e 100644
+index eeb9ef2fbffd64a390ff53ace44ea9f40bb38e48..163215efd5af533a9b5b76e6fa22dbc30e176569 100644
 --- a/Python/sysmodule.c
 +++ b/Python/sysmodule.c
 @@ -53,12 +53,6 @@ Data members:
@@ -1984,7 +1984,7 @@ index eeb9ef2..163215e 100644
  
      if (config->pycache_prefix != NULL) {
 diff --git a/configure b/configure
-index 88f2359..416688b 100755
+index 88f235951b6551c348ad6c6fd1a64b697afc83fb..416688b3f25741da4b5b23a4eedba9de68f445ca 100755
 --- a/configure
 +++ b/configure
 @@ -8875,14 +8875,14 @@ fi
@@ -2031,7 +2031,7 @@ index 88f2359..416688b 100755
  { printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking LDVERSION" >&5
  printf %s "checking LDVERSION... " >&6; }
 diff --git a/configure.ac b/configure.ac
-index a082848..71079ec 100644
+index a082848c50ca3732327b339c49d934e907b5af16..71079ec30d3a9359bd383bd40088985cd906bccf 100644
 --- a/configure.ac
 +++ b/configure.ac
 @@ -2002,14 +2002,14 @@ if test "$Py_LTO" = 'true' ; then

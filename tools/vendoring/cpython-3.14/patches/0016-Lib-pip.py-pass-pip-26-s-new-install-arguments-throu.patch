@@ -1,0 +1,49 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Kevin Turcios <turcioskevinr@gmail.com>
+Date: Fri, 16 Oct 2026 18:35:37 -0500
+Subject: [PATCH] Lib/pip.py: pass pip 26's new install arguments through
+
+pip 26.2.1 passes script_executable to InstallRequirement.install and
+install_wheel. The relink hooks had fixed signatures, so every install
+failed after the wheel was built.
+
+Co-authored-by: wtfyd-agent[bot] <328989958+wtfyd-agent[bot]@users.noreply.github.com>
+---
+ Lib/pip.py | 9 ++++++---
+ 1 file changed, 6 insertions(+), 3 deletions(-)
+
+diff --git a/Lib/pip.py b/Lib/pip.py
+index 4a56e4eee75cf7ca4030cc7345d383771da2d4b5..db8dbf70dff6095ae7af671c4f84501f7efe1e29 100644
+--- a/Lib/pip.py
++++ b/Lib/pip.py
+@@ -254,8 +254,10 @@ def install(
+     warn_script_location=True,
+     use_user_site=False,
+     pycompile=True,
++    **kwargs,
+ ):
+-    orig_install(self, root, home, prefix, warn_script_location, use_user_site, pycompile)
++    # Newer pips pass more keyword arguments, such as script_executable.
++    orig_install(self, root, home, prefix, warn_script_location, use_user_site, pycompile, **kwargs)
+ 
+     if prefix:
+         rebuildpython._register_overlay_prefix(prefix)
+@@ -347,7 +349,7 @@ def our_generic_abi():
+ 
+ def _cached_install_wheel(name, wheel_path, scheme, req_description,
+                            pycompile=True, warn_script_location=True,
+-                           direct_url=None, requested=False):
++                           direct_url=None, requested=False, **kwargs):
+     cache_dir = _WHEEL_CACHE_DIR / pathlib.Path(wheel_path).stem
+     cache_complete = cache_dir / _CACHE_COMPLETE
+     is_hit = cache_complete.exists()
+@@ -388,7 +390,8 @@ def _caching_save(self):
+ 
+     try:
+         _orig_install_wheel(name, wheel_path, scheme, req_description,
+-                            pycompile, warn_script_location, direct_url, requested)
++                            pycompile, warn_script_location, direct_url, requested,
++                            **kwargs)
+         if not is_hit:
+             cache_complete.touch()
+     finally:

@@ -1119,7 +1119,7 @@ HcmV?d00001
 
 diff --git a/PC/icons/MonolithPy-Logo-Symbol.svg b/PC/icons/MonolithPy-Logo-Symbol.svg
 new file mode 100644
-index 0000000..e870f60
+index 0000000000000000000000000000000000000000..e870f603b5866c0e71bcde7a971d3b40cf1e74f4
 --- /dev/null
 +++ b/PC/icons/MonolithPy-Logo-Symbol.svg
 @@ -0,0 +1,219 @@
@@ -5277,7 +5277,7 @@ gyZ;4qPrn~dEZ8w8I+x@`Ld^*Fa|}&>iL2QE1K`r%wEzGB
 
 diff --git a/PC/icons/python.svg b/PC/icons/python.svg
 deleted file mode 100644
-index e23e5a3..0000000
+index e23e5a3f636121e466f5fa6f2a74cda7d6ddbb4a..0000000000000000000000000000000000000000
 --- a/PC/icons/python.svg
 +++ /dev/null
 @@ -1 +0,0 @@
@@ -9037,7 +9037,7 @@ BzS{r*
 
 diff --git a/PC/icons/pythonw.svg b/PC/icons/pythonw.svg
 deleted file mode 100644
-index 7cb2607..0000000
+index 7cb26074744e3fd1c10cb26a8cc57cdae7571d00..0000000000000000000000000000000000000000
 --- a/PC/icons/pythonw.svg
 +++ /dev/null
 @@ -1 +0,0 @@
@@ -9399,7 +9399,7 @@ z&?p^sv@!~%gF^A0@Up-0{}}uNJbXMO|Gy!ss5X{ukobM!R)A+nxLXhbc;M#aAA<BJ
 agve?l)sdP|L+>uO1~4<Wz*b#zjsGu`zVHtK
 
 diff --git a/PC/python_exe.rc b/PC/python_exe.rc
-index c3d3bff..5210953 100644
+index c3d3bff019895e90ef64b289342720b63799f2e6..521095373ba3ad597e2c36790da8c6e20144852d 100644
 --- a/PC/python_exe.rc
 +++ b/PC/python_exe.rc
 @@ -12,7 +12,7 @@
@@ -9412,7 +9412,7 @@ index c3d3bff..5210953 100644
  
  /////////////////////////////////////////////////////////////////////////////
 diff --git a/PC/pythonw_exe.rc b/PC/pythonw_exe.rc
-index 38570b7..2f52a40 100644
+index 38570b74fa3e0204cbee99df4e702556d4f5dde0..2f52a40112f205249f2f419927d425b56a59dc86 100644
 --- a/PC/pythonw_exe.rc
 +++ b/PC/pythonw_exe.rc
 @@ -12,7 +12,7 @@
@@ -9425,7 +9425,7 @@ index 38570b7..2f52a40 100644
  
  /////////////////////////////////////////////////////////////////////////////
 diff --git a/README.rst b/README.rst
-index c22b7a3..a6922b8 100644
+index c22b7a3dbdb791b8ea105a0959fbb5ddf713f605..a6922b8cedf2521fc2aecfa219656353578ce983 100644
 --- a/README.rst
 +++ b/README.rst
 @@ -1,232 +1,204 @@
@@ -9794,7 +9794,7 @@ index c22b7a3..a6922b8 100644
  so it may be used in proprietary projects.  There are interfaces to some GNU
 diff --git a/Tools/nuget/MonolithPy.nuspec b/Tools/nuget/MonolithPy.nuspec
 new file mode 100644
-index 0000000..c726e5f
+index 0000000000000000000000000000000000000000..c726e5f8f0b2d39d5c917984b14b1f264698e118
 --- /dev/null
 +++ b/Tools/nuget/MonolithPy.nuspec
 @@ -0,0 +1,18 @@
@@ -9818,7 +9818,7 @@ index 0000000..c726e5f
 +</package>
 diff --git a/Tools/nuget/MonolithPyarm32.nuspec b/Tools/nuget/MonolithPyarm32.nuspec
 new file mode 100644
-index 0000000..243501d
+index 0000000000000000000000000000000000000000..243501d5fe7e4b2196e10efc3f82b8ad2247a60c
 --- /dev/null
 +++ b/Tools/nuget/MonolithPyarm32.nuspec
 @@ -0,0 +1,19 @@
@@ -9843,7 +9843,7 @@ index 0000000..243501d
 +</package>
 diff --git a/Tools/nuget/MonolithPyx86.nuspec b/Tools/nuget/MonolithPyx86.nuspec
 new file mode 100644
-index 0000000..ebec0ff
+index 0000000000000000000000000000000000000000..ebec0ff30b5dd42106335e34666ec76c3a095f58
 --- /dev/null
 +++ b/Tools/nuget/MonolithPyx86.nuspec
 @@ -0,0 +1,19 @@
@@ -9867,7 +9867,7 @@ index 0000000..ebec0ff
 +  </files>
 +</package>
 diff --git a/Tools/nuget/build.bat b/Tools/nuget/build.bat
-index b532bd7..05f7fde 100644
+index b532bd74216831eb0b8b2586f6ae2729781b23ec..05f7fde060ee9096386984971b477647f1167d91 100644
 --- a/Tools/nuget/build.bat
 +++ b/Tools/nuget/build.bat
 @@ -11,6 +11,7 @@ set REBUILD=
@@ -9919,7 +9919,7 @@ index b532bd7..05f7fde 100644
      if errorlevel 1 goto :eof
  
 diff --git a/Tools/nuget/make_pkg.proj b/Tools/nuget/make_pkg.proj
-index 710ef3d..610286d 100644
+index 710ef3dcb5c01de169dafda3f66f8359803a77a0..610286d8cc0bae0fc3da6b5774140fdf613a6546 100644
 --- a/Tools/nuget/make_pkg.proj
 +++ b/Tools/nuget/make_pkg.proj
 @@ -2,7 +2,7 @@
@@ -9942,7 +9942,7 @@ index 710ef3d..610286d 100644
          
 diff --git a/Tools/nuget/python.nuspec b/Tools/nuget/python.nuspec
 deleted file mode 100644
-index 2da5f20..0000000
+index 2da5f2037eb23420f507aa662af4a3a2c9ecef4e..0000000000000000000000000000000000000000
 --- a/Tools/nuget/python.nuspec
 +++ /dev/null
 @@ -1,18 +0,0 @@
@@ -9966,7 +9966,7 @@ index 2da5f20..0000000
 -</package>
 diff --git a/Tools/nuget/pythonarm32.nuspec b/Tools/nuget/pythonarm32.nuspec
 deleted file mode 100644
-index 2d19793..0000000
+index 2d197931edb32c3efce2a06917b6dafb1ebd198b..0000000000000000000000000000000000000000
 --- a/Tools/nuget/pythonarm32.nuspec
 +++ /dev/null
 @@ -1,20 +0,0 @@
@@ -9992,7 +9992,7 @@ index 2d19793..0000000
 -</package>
 diff --git a/Tools/nuget/pythonx86.nuspec b/Tools/nuget/pythonx86.nuspec
 deleted file mode 100644
-index ea878ba..0000000
+index ea878ba0bf390b6301d89eaea8653accf3fd3f85..0000000000000000000000000000000000000000
 --- a/Tools/nuget/pythonx86.nuspec
 +++ /dev/null
 @@ -1,19 +0,0 @@

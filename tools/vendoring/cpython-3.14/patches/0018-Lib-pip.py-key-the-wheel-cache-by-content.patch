@@ -1,0 +1,43 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Kevin Turcios <turcioskevinr@gmail.com>
+Date: Fri, 16 Oct 2026 18:35:37 -0500
+Subject: [PATCH] Lib/pip.py: key the wheel cache by content
+
+The wheel cache was keyed by wheel filename, which a wheel built from an
+sdist shares with the index's prebuilt wheel, so installing numpy built
+here put the mirror's numpy back. Key it by content too.
+
+Co-authored-by: wtfyd-agent[bot] <328989958+wtfyd-agent[bot]@users.noreply.github.com>
+---
+ Lib/pip.py | 11 ++++++++---
+ 1 file changed, 8 insertions(+), 3 deletions(-)
+
+diff --git a/Lib/pip.py b/Lib/pip.py
+index 6d9dccce36dbe09b4b460a388f0074efcb27f46d..c59311915ac87f46b786dacbe1fc6b36d6d5861d 100644
+--- a/Lib/pip.py
++++ b/Lib/pip.py
+@@ -340,8 +340,11 @@ def our_generic_abi():
+ import pip._internal.wheel_builder as _wb
+ _wb._should_cache = lambda req: not (req.editable or not req.source_dir)
+ 
+-# Each unique wheel version is extracted once; every subsequent install into a
+-# build-isolation env creates hardlinks from the cache.
++# Each unique wheel is extracted once; every subsequent install into a
++# build-isolation env creates hardlinks from the cache. Entries are keyed by
++# the wheel's content as well as its name: a wheel built locally from an sdist
++# is named exactly like the index's prebuilt wheel for the same version.
++import hashlib
+ import tempfile
+ import pip._internal.operations.install.wheel as _iw
+ 
+@@ -356,7 +359,9 @@ def our_generic_abi():
+ def _cached_install_wheel(name, wheel_path, scheme, req_description,
+                            pycompile=True, warn_script_location=True,
+                            direct_url=None, requested=False, **kwargs):
+-    cache_dir = _WHEEL_CACHE_DIR / pathlib.Path(wheel_path).stem
++    with open(wheel_path, "rb") as f:
++        digest = hashlib.file_digest(f, "sha256").hexdigest()[:16]
++    cache_dir = _WHEEL_CACHE_DIR / f"{pathlib.Path(wheel_path).stem}-{digest}"
+     cache_complete = cache_dir / _CACHE_COMPLETE
+     is_hit = cache_complete.exists()
+ 

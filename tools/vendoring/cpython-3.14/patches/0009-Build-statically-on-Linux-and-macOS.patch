@@ -47,16 +47,16 @@ MonolithPy commits:
   f8dca9208a build.{sh,mac.sh}: Force meson --libdir=lib for harfbuzz.
 ---
  .gitignore     |   7 +
- build.mac.sh   | 460 ++++++++++++++++++++++++++++++++++++
- build.sh       | 622 +++++++++++++++++++++++++++++++++++++++++++++++++
+ build.mac.sh   | 452 +++++++++++++++++++++++++++++++++++
+ build.sh       | 621 +++++++++++++++++++++++++++++++++++++++++++++++++
  test_getline.c |  42 ++++
- 4 files changed, 1131 insertions(+)
+ 4 files changed, 1122 insertions(+)
  create mode 100755 build.mac.sh
  create mode 100755 build.sh
  create mode 100644 test_getline.c
 
 diff --git a/.gitignore b/.gitignore
-index 67043c3..80e0590 100644
+index 67043c33d1b6e584976ee9c9997d81226dbd7f26..80e059091c9156bfd3be5987c90554b1dc76895d 100644
 --- a/.gitignore
 +++ b/.gitignore
 @@ -173,3 +173,10 @@ Python/frozen_modules/MANIFEST
@@ -72,10 +72,10 @@ index 67043c3..80e0590 100644
 +dep-build/
 diff --git a/build.mac.sh b/build.mac.sh
 new file mode 100755
-index 0000000..3a43c0a
+index 0000000000000000000000000000000000000000..29b6f0425ff9ba097ef21896f9822d94ad60f8a2
 --- /dev/null
 +++ b/build.mac.sh
-@@ -0,0 +1,460 @@
+@@ -0,0 +1,452 @@
 +#!/bin/bash
 +
 +set -e
@@ -135,23 +135,12 @@ index 0000000..3a43c0a
 +then
 +  export CC=clang
 +  export CXX=clang++
-+  # PGO profiles must be merged by the llvm-profdata of the clang that wrote
-+  # them; a newer one first on PATH (Homebrew's llvm) rejects their format.
-+  if [ "$LLVM_PROFDATA" = "" ]
-+  then
-+    export "LLVM_PROFDATA=$(xcrun --find llvm-profdata)"
-+  fi
 +else
 +  export CXX=`echo "$CC" | sed -e 's#cc#++#'`
 +fi
 +
 +export CC
 +export CXX
-+
-+# The X.Y version, from the source rather than the branch name, so that any
-+# checkout of it builds.
-+long_version=$(sed -n -e 's/^#define PY_VERSION *"\([0-9]*\.[0-9]*\).*/\1/p' Include/patchlevel.h)
-+short_version=$(echo $long_version | sed -e 's#\.##')
 +
 +# Have this as a standard path. We are not yet relocatable, but that will come hopefully.
 +target=~/Library/MonolithPy${short_version}-$arch
@@ -470,6 +459,9 @@ index 0000000..3a43c0a
 +
 +
 +
++long_version=$(git branch --show-current 2>/dev/null || git symbolic-ref --short HEAD)
++long_version=$(echo $long_version | sed -e 's#-.*##')
++short_version=$(echo $long_version | sed -e 's#\.##')
 +
 +cp Modules/Setup.macos Modules/Setup
 +
@@ -538,10 +530,10 @@ index 0000000..3a43c0a
 +$ELEVATE "$target/bin/python${long_version}" -m rebuildpython
 diff --git a/build.sh b/build.sh
 new file mode 100755
-index 0000000..5fb9e4d
+index 0000000000000000000000000000000000000000..98661b92cb1db551d4bb13f59a5a14a6f62f67b6
 --- /dev/null
 +++ b/build.sh
-@@ -0,0 +1,622 @@
+@@ -0,0 +1,621 @@
 +#!/bin/bash
 +
 +set -x
@@ -1085,9 +1077,8 @@ index 0000000..5fb9e4d
 +
 +cd ..
 +
-+# The X.Y version, from the source rather than the branch name, so that any
-+# checkout of it builds.
-+long_version=$(sed -n -e 's/^#define PY_VERSION *"\([0-9]*\.[0-9]*\).*/\1/p' Include/patchlevel.h)
++long_version=$(git branch --show-current 2>/dev/null || git symbolic-ref --short HEAD)
++long_version=$(echo $long_version | sed -e 's#-.*##')
 +short_version=$(echo $long_version | sed -e 's#\.##')
 +
 +target=/opt/monolithpy${short_version}
@@ -1166,7 +1157,7 @@ index 0000000..5fb9e4d
 +$ELEVATE "$target/bin/python${long_version}" -m rebuildpython
 diff --git a/test_getline.c b/test_getline.c
 new file mode 100644
-index 0000000..784b884
+index 0000000000000000000000000000000000000000..784b88422b236d0bf2097df7414b01b5a6057412
 --- /dev/null
 +++ b/test_getline.c
 @@ -0,0 +1,42 @@

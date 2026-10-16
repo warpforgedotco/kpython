@@ -25,7 +25,7 @@ MonolithPy commits:
 
 diff --git a/Include/pathcch.private.h b/Include/pathcch.private.h
 new file mode 100644
-index 0000000..aa3c920
+index 0000000000000000000000000000000000000000..aa3c92096ac9c05c5698a5e8ac18aa20d3214d12
 --- /dev/null
 +++ b/Include/pathcch.private.h
 @@ -0,0 +1,39 @@
@@ -69,7 +69,7 @@ index 0000000..aa3c920
 +HRESULT DLLAPI PathCchStripToRoot(WCHAR *path, SIZE_T size);
 +BOOL DLLAPI PathIsUNCEx(const WCHAR *path, const WCHAR **server);
 diff --git a/Modules/getpath.c b/Modules/getpath.c
-index 1e75993..a8c9dee 100644
+index 1e75993480ae363b99bb0f7b3e41866c237f647e..a8c9dee76df34cb4db308213541a0baab1439e06 100644
 --- a/Modules/getpath.c
 +++ b/Modules/getpath.c
 @@ -13,7 +13,8 @@
@@ -83,7 +83,7 @@ index 1e75993..a8c9dee 100644
  
  #ifdef __APPLE__
 diff --git a/Modules/posixmodule.c b/Modules/posixmodule.c
-index 916c657..e6dde87 100644
+index 916c65721e49258cdcf8dec00a6a19791a8dab61..e6dde87a17a3d9a7bbaf2274510c03b9bbc8fc77 100644
 --- a/Modules/posixmodule.c
 +++ b/Modules/posixmodule.c
 @@ -210,7 +210,8 @@
@@ -97,7 +97,7 @@ index 916c657..e6dde87 100644
  #  include <aclapi.h>             // SetEntriesInAcl
  #  include <lmcons.h>             // UNLEN
 diff --git a/PC/launcher2.c b/PC/launcher2.c
-index 4dd18c8..dcdec17 100644
+index 4dd18c8eb5462e91107a517b4c4fe39749219e7c..dcdec1786ce8fe6c747416e4c23669aa3f132a2e 100644
 --- a/PC/launcher2.c
 +++ b/PC/launcher2.c
 @@ -9,7 +9,8 @@
@@ -111,7 +111,7 @@ index 4dd18c8..dcdec17 100644
  #include <io.h>
  #include <shlobj.h>
 diff --git a/Python/fileutils.c b/Python/fileutils.c
-index 3eb682b..2f69560 100644
+index 3eb682b2a3b46dee953444d338f0d39e57942f63..2f6956053d5ddcc2fc01e5973caa55fd7e5778a3 100644
 --- a/Python/fileutils.c
 +++ b/Python/fileutils.c
 @@ -17,7 +17,8 @@
@@ -126,7 +126,7 @@ index 3eb682b..2f69560 100644
  #endif
 diff --git a/Python/pathcch.c b/Python/pathcch.c
 new file mode 100644
-index 0000000..d7cfeb1
+index 0000000000000000000000000000000000000000..d7cfeb1198ef9ebd33c5f6a772995d879937034f
 --- /dev/null
 +++ b/Python/pathcch.c
 @@ -0,0 +1,794 @@
@@ -925,7 +925,7 @@ index 0000000..d7cfeb1
 +    return !!result;
 +}
 diff --git a/Python/pathconfig.c b/Python/pathconfig.c
-index 92360c1..2a7a775 100644
+index 92360c1bb0242041cc5992ce12b6dbf4053c2f75..2a7a775965d03603f9e99243bf8253765fa5f733 100644
 --- a/Python/pathconfig.c
 +++ b/Python/pathconfig.c
 @@ -12,7 +12,8 @@

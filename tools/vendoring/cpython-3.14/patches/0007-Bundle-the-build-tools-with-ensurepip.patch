@@ -28,7 +28,7 @@ MonolithPy commits:
  create mode 100644 Lib/ensurepip/_bundled/wheel-0.47.0-py3-none-any.whl
 
 diff --git a/Lib/ensurepip/__init__.py b/Lib/ensurepip/__init__.py
-index 86e0659..5b32ec7 100644
+index 86e06595ee05946859b80186bfa4012726892619..5b32ec72a535fdcadf4b136e600ff7359e102e2e 100644
 --- a/Lib/ensurepip/__init__.py
 +++ b/Lib/ensurepip/__init__.py
 @@ -1,65 +1,86 @@
