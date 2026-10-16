@@ -334,7 +334,22 @@ def build(extra: list[str], *, force: bool = False) -> int:
     sync(pinned_ref(), force=force)
     command = build_command(extra)
     print(f"$ {' '.join(command)}  (in {WORK_DIR.relative_to(REPO_ROOT)})", flush=True)
-    return subprocess.run(command, cwd=WORK_DIR, check=False).returncode
+    return subprocess.run(
+        command, cwd=WORK_DIR, check=False, env=_outside_venv()
+    ).returncode
+
+
+def _outside_venv() -> dict[str, str]:
+    """The environment without the virtual environment ``uv run`` adds: the
+    build scripts run ``python3 -m pip``, which that one does not have."""
+    env = dict(os.environ)
+    venv = env.pop("VIRTUAL_ENV", None)
+    if venv:
+        scripts = str(Path(venv) / ("Scripts" if sys.platform == "win32" else "bin"))
+        env["PATH"] = os.pathsep.join(
+            entry for entry in env.get("PATH", "").split(os.pathsep) if entry != scripts
+        )
+    return env
 
 
 def main(argv: list[str] | None = None) -> int:
