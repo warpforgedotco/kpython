@@ -66,6 +66,7 @@ On v3.14.6, the series reproduces MonolithPy `66fb6eff` exactly, except for four
 - **MonolithPy's own CI:** its `.github/` workflows are left out.
 - **Line endings:** `Programs/python.c` and three `Tools/msi/*.wxs` files keep upstream's LF. MonolithPy had changed them to CRLF without changing anything else.
 - **macOS PGO (0009):** `build.mac.sh` uses Xcode's `llvm-profdata` with its default Apple clang, so a newer one first on `PATH` (Homebrew's llvm) can't reject the profiles with "raw profile version mismatch". The same goes for clang and `llvm-profdata` from other sources.
+- **Version detection (0009):** `build.sh` and `build.mac.sh` read the Python version from `Include/patchlevel.h`. MonolithPy took it from the git branch name (`3.14`), which breaks on any other branch. `build.mac.sh` also computes it before its default target, which never had the version in it.
 - **Find-and-replace renames:** these were kept as-is, and are probably side effects of a global `cp`/`np` → `mp` replacement. 0010 renames `posix_spawnp_test_program` to `posix_spawmp_test_program` and `np_ds_req` to `mp_ds_req`.
 
 ### Moving to v3.14.8
