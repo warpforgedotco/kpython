@@ -47,10 +47,10 @@ MonolithPy commits:
   f8dca9208a build.{sh,mac.sh}: Force meson --libdir=lib for harfbuzz.
 ---
  .gitignore     |   7 +
- build.mac.sh   | 452 +++++++++++++++++++++++++++++++++++
+ build.mac.sh   | 458 ++++++++++++++++++++++++++++++++++++
  build.sh       | 621 +++++++++++++++++++++++++++++++++++++++++++++++++
  test_getline.c |  42 ++++
- 4 files changed, 1122 insertions(+)
+ 4 files changed, 1128 insertions(+)
  create mode 100755 build.mac.sh
  create mode 100755 build.sh
  create mode 100644 test_getline.c
@@ -72,10 +72,10 @@ index 67043c3..80e0590 100644
 +dep-build/
 diff --git a/build.mac.sh b/build.mac.sh
 new file mode 100755
-index 0000000..29b6f04
+index 0000000..8378bf2
 --- /dev/null
 +++ b/build.mac.sh
-@@ -0,0 +1,452 @@
+@@ -0,0 +1,458 @@
 +#!/bin/bash
 +
 +set -e
@@ -135,6 +135,12 @@ index 0000000..29b6f04
 +then
 +  export CC=clang
 +  export CXX=clang++
++  # PGO profiles must be merged by the llvm-profdata of the clang that wrote
++  # them; a newer one first on PATH (Homebrew's llvm) rejects their format.
++  if [ "$LLVM_PROFDATA" = "" ]
++  then
++    export "LLVM_PROFDATA=$(xcrun --find llvm-profdata)"
++  fi
 +else
 +  export CXX=`echo "$CC" | sed -e 's#cc#++#'`
 +fi
