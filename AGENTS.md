@@ -1,13 +1,16 @@
 # kpython
 
-kpython is CPython's latest 3.14 release plus the patches in
-`tools/vendoring/patches/cpython/`, generated into `build/cpython` by
-`scripts/vendor_cpython.py`. See README.md for the workflow.
+kpython is CPython's latest release in each series it follows (3.14, ...)
+plus that series' patches in `tools/vendoring/cpython-<series>/patches/`,
+generated into `build/<series>/cpython` by `scripts/vendor_cpython.py`. See
+README.md for the workflow.
 
 - Never edit a patch file by hand. Change the commit on the `kpython` branch
-  of `build/cpython` and run `export`; `check` fails CI on anything `export`
-  would not write.
-- Commit the patches and `tools/vendoring/cpython-upstream.txt` together.
+  of `build/<series>/cpython` and run `export --series <series>`; `check`
+  fails CI on anything `export` would not write.
+- Commit a series' patches and its `upstream.txt` together.
+- A fix that applies to several series goes into each series' patches;
+  `check` checks all of them.
 - When resolving a conflict against a new release, check what the files that
   merged cleanly now say too: `git am --3way` takes upstream's dependency
   version bumps silently, and the Windows build can only use versions that

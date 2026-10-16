@@ -7,7 +7,7 @@ MonolithPy (https://github.com/Nuitka/MonolithPy) is a fork branch of CPython
 that merges upstream release tags. Its whole difference from the release it
 last merged is cut here into one patch per entry of ``TOPICS``: every changed
 file belongs to exactly one topic, and a topic's commit sets its files to
-MonolithPy's bytes. The result is written to ``tools/vendoring/patches/cpython``
+MonolithPy's bytes. The result is written to ``tools/vendoring/cpython-3.14/patches``
 and checked to reproduce MonolithPy's tree, except for ``PRUNED``,
 ``EXCLUDED`` and the line endings in ``NORMALIZE_EOL``.
 
@@ -38,6 +38,8 @@ MONOLITH_BRANCH = "3.14"
 # The commit the series was seeded from, and the release it had merged last.
 MONOLITH_COMMIT = "66fb6effd6539818f155767c29717d63467f6d55"
 MONOLITH_UPSTREAM = "v3.14.6"
+# The kpython series MonolithPy's 3.14 branch seeds.
+SERIES = vendor.Series("3.14")
 
 # MonolithPy's own CI, for its own repository layout.
 EXCLUDED = (".github/*",)
@@ -371,7 +373,7 @@ def verify(monolith: Path, commit: str, upstream: str) -> None:
     """Apply the exported series from scratch and compare with MonolithPy."""
     with tempfile.TemporaryDirectory() as scratch:
         checkout = Path(scratch) / "cpython"
-        vendor.generate(upstream, checkout)
+        vendor.generate(SERIES, upstream, checkout)
         ours = _tree(checkout, vendor.PATCHED_BRANCH)
         normalized = {path: ours[path] for path in NORMALIZE_EOL if path in ours}
     theirs = _tree(monolith, commit)
@@ -408,8 +410,8 @@ def import_monolith(commit: str, upstream: str) -> None:
             check=True, stdout=subprocess.DEVNULL,
         )  # fmt: skip
 
-        checkout = vendor.WORK_DIR
-        for patch in vendor.find_patches():
+        checkout = SERIES.work_dir
+        for patch in vendor.find_patches(SERIES.patches_dir):
             patch.unlink()
         vendor.prepare_base(upstream, checkout)
         for number, topic in enumerate(TOPICS, start=1):
@@ -432,9 +434,10 @@ def import_monolith(commit: str, upstream: str) -> None:
         vendor._git("reset", "--quiet", "--hard", cwd=checkout)
         vendor._git("clean", "--quiet", "-d", "--force", cwd=checkout)
 
-        vendor.UPSTREAM_FILE.write_text(upstream + "\n", encoding="utf-8")
-        vendor.STAMP_FILE.write_text(f'{{"ref": "{upstream}"}}\n', encoding="utf-8")
-        vendor.export()
+        SERIES.upstream_file.write_text(upstream + "\n", encoding="utf-8")
+        SERIES.stamp_file.parent.mkdir(parents=True, exist_ok=True)
+        SERIES.stamp_file.write_text(f'{{"ref": "{upstream}"}}\n', encoding="utf-8")
+        vendor.export(SERIES)
         verify(monolith, commit, upstream)
 
 

@@ -5,8 +5,8 @@ on:
     branches: [main]
   pull_request:
   schedule:
-    # kpython follows CPython's 3.14 releases, which arrive on their own; this
-    # catches a release that a patch no longer applies to.
+    # kpython follows each series' CPython releases, which arrive on their
+    # own; this catches a release that a patch no longer applies to.
     - cron: "23 6 * * *"
   workflow_dispatch:
 
@@ -19,7 +19,7 @@ concurrency:
 
 jobs:
   check:
-    name: Apply to the pinned release
+    name: Apply to the pinned releases
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -27,17 +27,26 @@ jobs:
       - run: uv run scripts/vendor_cpython.py check
 
   latest:
-    name: Apply to the latest 3.14 release
+    name: Apply to the latest releases
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
-      - run: uv run scripts/vendor_cpython.py sync
-      - name: Say whether the pin is behind
+      - name: Sync every series to its latest release
+        # Every series is tried, so one that fails doesn't hide another.
         run: |
-          if ! git diff --quiet -- tools/vendoring/cpython-upstream.txt; then
-            echo "::notice::The patches apply to $(cat tools/vendoring/cpython-upstream.txt); run \`sync\` and \`export\` to move the pin"
-          fi
+          status=0
+          for dir in tools/vendoring/cpython-*/; do
+            series=${dir#tools/vendoring/cpython-}
+            series=${series%/}
+            if ! uv run scripts/vendor_cpython.py sync --series "$series"; then
+              echo "::error::The $series patches no longer apply to its latest release"
+              status=1
+            elif ! git diff --quiet -- "${dir}upstream.txt"; then
+              echo "::notice::The $series patches apply to $(cat "${dir}upstream.txt"); run \`sync --series $series\` and \`export --series $series\` to move the pin"
+            fi
+          done
+          exit $status
 
   report-scheduled-failure:
     # A failed scheduled run only notifies whoever last edited the cron line.
@@ -56,10 +65,10 @@ jobs:
           GH_REPO: ${{ github.repository }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          title="Patches no longer apply to the latest CPython 3.14"
+          title="Patches no longer apply to a new CPython release"
           body="The scheduled patch check failed: $RUN_URL
 
-          Usually a new 3.14 release changed a file a patch in \`tools/vendoring/patches/cpython/\` touches; the failed step names it. See README.md for rebasing the patches."
+          Usually a new release changed a file that a patch in \`tools/vendoring/cpython-<series>/patches/\` touches; the failed step names the series and the patch. See README.md for rebasing the patches."
           number=$(gh issue list --state open --search "\"$title\" in:title" --json number,title \
             --jq "map(select(.title == \"$title\")) | .[0].number // empty")
           if [ -n "$number" ]; then

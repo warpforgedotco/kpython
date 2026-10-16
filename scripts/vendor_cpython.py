@@ -1,32 +1,37 @@
 # /// script
 # requires-python = ">=3.12"
 # ///
-"""Generate kpython's CPython tree from an upstream release and kpython's patches.
+"""Generate kpython's CPython trees from upstream releases and kpython's patches.
 
-kpython is an upstream CPython release with the paths in ``PRUNED`` removed
-and the patches in ``tools/vendoring/patches/cpython`` applied on top, in name
-order. The tree is generated into ``build/cpython`` and never committed; only
-the release tag (``tools/vendoring/cpython-upstream.txt``) and the patches are.
+kpython follows several CPython release series, such as 3.14 and 3.15. Each
+has a directory ``tools/vendoring/cpython-<series>`` holding the release tag
+the series is pinned to (``upstream.txt``) and its patches (``patches/``).
+Its tree is that release with the paths in ``PRUNED`` removed and the patches
+applied on top, in name order, generated into ``build/<series>/cpython`` and
+never committed.
 
 Usage::
 
-    uv run scripts/vendor_cpython.py sync              # the latest 3.14 release
-    uv run scripts/vendor_cpython.py sync --ref v3.14.7
-    uv run scripts/vendor_cpython.py check             # the patches apply and are canonical
-    uv run scripts/vendor_cpython.py export            # write build/cpython's commits as patches
-    uv run scripts/vendor_cpython.py build [-- ARGS]   # sync, then run the platform build script
+    uv run scripts/vendor_cpython.py sync --series 3.14             # its latest release
+    uv run scripts/vendor_cpython.py sync --series 3.14 --ref v3.14.7
+    uv run scripts/vendor_cpython.py check                          # every series
+    uv run scripts/vendor_cpython.py export --series 3.14           # write its commits as patches
+    uv run scripts/vendor_cpython.py build --series 3.14 [-- ARGS]  # sync, then run the build script
 
-``sync`` leaves a git checkout in ``build/cpython`` with three branches:
-``upstream`` (the CPython release), ``base`` (``upstream`` minus ``PRUNED``)
-and ``kpython`` (``base`` plus one commit per patch). To change the patches,
-commit on ``kpython`` (``git rebase -i base`` to edit an existing one), then
-``export`` and ``sync``. When a new release no longer takes a patch, ``sync``
-stops mid-``git am`` in ``build/cpython``: resolve it there, ``git am
---continue``, then ``export`` and ``sync``.
+``--series`` may be left out while there is only one series.
 
-A bare ``sync`` moves to the newest final release of ``SERIES``; ``sync
---ref "$(cat tools/vendoring/cpython-upstream.txt)"`` stays on the pinned
-one, which ``check`` and ``build`` always use.
+``sync`` leaves a git checkout in ``build/<series>/cpython`` with three
+branches: ``upstream`` (the CPython release), ``base`` (``upstream`` minus
+``PRUNED``) and ``kpython`` (``base`` plus one commit per patch). To change
+the patches, commit on ``kpython`` (``git rebase -i base`` to edit an existing
+one), then ``export`` and ``sync``. When a new release no longer takes a
+patch, ``sync`` stops mid-``git am`` in the checkout: resolve it there, ``git
+am --continue``, then ``export`` and ``sync``.
+
+A bare ``sync`` moves to the series' newest final release; ``--ref`` names
+another. ``check`` and ``build`` always use the pinned one. To start a new
+series, copy the previous series' directory and ``sync`` the new one: the
+patches merge against the release they were exported for.
 
 ``sync`` reuses the checkout while the release and the patches are unchanged,
 and refuses to replace a checkout with commits or changes that were never
@@ -45,20 +50,13 @@ import stat
 import subprocess
 import sys
 import tempfile
+from dataclasses import dataclass
 from pathlib import Path
 
 CPYTHON_REPOSITORY = "https://github.com/python/cpython.git"
-# Always its newest release unless ``--ref`` names another.
-SERIES = "3.14"
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-PATCHES_DIR = REPO_ROOT / "tools" / "vendoring" / "patches" / "cpython"
-UPSTREAM_FILE = REPO_ROOT / "tools" / "vendoring" / "cpython-upstream.txt"
-WORK_DIR = REPO_ROOT / "build" / "cpython"
-# Where build.sh and build.mac.sh install the dependencies: beside the
-# checkout, since CPython's build deletes static libraries inside it.
-DEPS_DIR = WORK_DIR.parent / "MonolithPy-Deps"
-STAMP_FILE = REPO_ROOT / "build" / "cpython.stamp.json"
+VENDORING_DIR = REPO_ROOT / "tools" / "vendoring"
 
 # Removed in ``base``: nothing in the build reads them, and deleting them in a
 # patch would store every deleted line (Doc/ alone is 370k).
@@ -96,6 +94,67 @@ class PatchError(RuntimeError):
     pass
 
 
+@dataclass(frozen=True)
+class Series:
+    """A CPython release series, such as ``3.14``, and where its files live."""
+
+    name: str
+
+    @property
+    def vendoring_dir(self) -> Path:
+        return VENDORING_DIR / f"cpython-{self.name}"
+
+    @property
+    def patches_dir(self) -> Path:
+        return self.vendoring_dir / "patches"
+
+    @property
+    def upstream_file(self) -> Path:
+        return self.vendoring_dir / "upstream.txt"
+
+    @property
+    def work_dir(self) -> Path:
+        return REPO_ROOT / "build" / self.name / "cpython"
+
+    @property
+    def deps_dir(self) -> Path:
+        # Where build.sh and build.mac.sh install the dependencies: beside the
+        # checkout, since CPython's build deletes static libraries inside it.
+        return self.work_dir.parent / "MonolithPy-Deps"
+
+    @property
+    def stamp_file(self) -> Path:
+        return self.work_dir.parent / "cpython.stamp.json"
+
+
+def all_series() -> list[Series]:
+    return sorted(
+        (
+            Series(path.name.removeprefix("cpython-"))
+            for path in VENDORING_DIR.glob("cpython-*")
+            if path.is_dir()
+        ),
+        key=lambda series: tuple(int(part) for part in series.name.split(".")),
+    )
+
+
+def select_series(name: str | None) -> Series:
+    """``name``'s series, or the only one when ``name`` is ``None``."""
+    known = all_series()
+    if name is None:
+        if len(known) == 1:
+            return known[0]
+        names = ", ".join(series.name for series in known)
+        raise PatchError(f"name a series with --series: {names}")
+    if Series(name) not in known:
+        names = ", ".join(series.name for series in known)
+        raise PatchError(
+            f"no series {name} in {VENDORING_DIR.relative_to(REPO_ROOT)}; "
+            f"there are {names}"
+        )
+    return Series(name)
+
+
 def _git(*args: str, cwd: Path, capture: bool = False, env: dict | None = None) -> str:
     result = subprocess.run(
         ["git", *GIT_IDENTITY, *args],
@@ -118,8 +177,8 @@ def _remove_tree(path: Path) -> None:
     shutil.rmtree(path, onexc=make_writable_and_retry)
 
 
-def pinned_ref() -> str:
-    return UPSTREAM_FILE.read_text(encoding="utf-8").strip()
+def pinned_ref(series: Series) -> str:
+    return series.upstream_file.read_text(encoding="utf-8").strip()
 
 
 def latest_release(series: str, repository: str = CPYTHON_REPOSITORY) -> str:
@@ -141,14 +200,14 @@ def latest_release(series: str, repository: str = CPYTHON_REPOSITORY) -> str:
     return f"v{series}.{max(micros)}"
 
 
-def find_patches(patches_dir: Path = PATCHES_DIR) -> list[Path]:
+def find_patches(patches_dir: Path) -> list[Path]:
     """Patches apply in name order, hence the numeric prefixes."""
     return sorted(patches_dir.glob("*.patch")) if patches_dir.is_dir() else []
 
 
-def fingerprint(ref: str) -> str:
+def fingerprint(series: Series, ref: str) -> str:
     digest = hashlib.sha256(ref.encode())
-    for patch in find_patches():
+    for patch in find_patches(series.patches_dir):
         digest.update(patch.name.encode())
         digest.update(patch.read_bytes())
     return digest.hexdigest()
@@ -171,7 +230,9 @@ def prepare_base(ref: str, checkout: Path) -> None:
     _git("branch", BASE_BRANCH, cwd=checkout)
 
 
-def generate(ref: str, checkout: Path, *, previous: str | None = None) -> None:
+def generate(
+    series: Series, ref: str, checkout: Path, *, previous: str | None = None
+) -> None:
     """Build the patched CPython checkout at ``checkout`` from ``ref``.
 
     ``previous`` is the release the patches were exported against; when it
@@ -191,7 +252,7 @@ def generate(ref: str, checkout: Path, *, previous: str | None = None) -> None:
             previous,
             cwd=checkout,
         )
-    for patch in find_patches():
+    for patch in find_patches(series.patches_dir):
         print(f"Applying {patch.name}", flush=True)
         try:
             _git(
@@ -205,9 +266,9 @@ def generate(ref: str, checkout: Path, *, previous: str | None = None) -> None:
             ) from error
 
 
-def _read_stamp() -> dict:
+def _read_stamp(series: Series) -> dict:
     try:
-        return json.loads(STAMP_FILE.read_text(encoding="utf-8"))
+        return json.loads(series.stamp_file.read_text(encoding="utf-8"))
     except (FileNotFoundError, json.JSONDecodeError):
         return {}
 
@@ -221,36 +282,37 @@ def _checkout_state(checkout: Path) -> tuple[str, bool] | None:
     return head, dirty
 
 
-def sync(ref: str | None, *, force: bool = False) -> None:
-    ref = ref or latest_release(SERIES)
-    wanted = fingerprint(ref)
-    stamp = _read_stamp()
-    state = _checkout_state(WORK_DIR)
+def sync(series: Series, ref: str | None, *, force: bool = False) -> None:
+    ref = ref or latest_release(series.name)
+    wanted = fingerprint(series, ref)
+    stamp = _read_stamp(series)
+    work_dir = series.work_dir
+    state = _checkout_state(work_dir)
 
     if not force and state is not None:
         head, dirty = state
         if dirty or head != stamp.get("head"):
             raise PatchError(
-                f"{WORK_DIR} has changes that were never exported; run `export` "
+                f"{work_dir} has changes that were never exported; run `export` "
                 "first, or `sync --force` to discard them"
             )
         if stamp.get("fingerprint") == wanted:
-            print(f"{WORK_DIR.relative_to(REPO_ROOT)} is current with CPython {ref}")
-            UPSTREAM_FILE.write_text(ref + "\n", encoding="utf-8")
+            print(f"{work_dir.relative_to(REPO_ROOT)} is current with CPython {ref}")
+            series.upstream_file.write_text(ref + "\n", encoding="utf-8")
             return
 
     # Recorded first, so that ``export`` after resolving a conflict knows
     # which release the checkout is on.
-    previous = pinned_ref() if UPSTREAM_FILE.exists() else None
-    STAMP_FILE.parent.mkdir(parents=True, exist_ok=True)
-    STAMP_FILE.write_text(json.dumps({"ref": ref}) + "\n", encoding="utf-8")
-    generate(ref, WORK_DIR, previous=previous)
-    head, _ = _checkout_state(WORK_DIR)
-    STAMP_FILE.write_text(
+    previous = pinned_ref(series) if series.upstream_file.exists() else None
+    series.stamp_file.parent.mkdir(parents=True, exist_ok=True)
+    series.stamp_file.write_text(json.dumps({"ref": ref}) + "\n", encoding="utf-8")
+    generate(series, ref, work_dir, previous=previous)
+    head, _ = _checkout_state(work_dir)
+    series.stamp_file.write_text(
         json.dumps({"ref": ref, "fingerprint": wanted, "head": head}, indent=2) + "\n",
         encoding="utf-8",
     )
-    UPSTREAM_FILE.write_text(ref + "\n", encoding="utf-8")
+    series.upstream_file.write_text(ref + "\n", encoding="utf-8")
 
 
 def format_patches(checkout: Path, output: Path) -> list[Path]:
@@ -266,18 +328,25 @@ def format_patches(checkout: Path, output: Path) -> list[Path]:
     return find_patches(output)
 
 
-def check() -> int:
-    """Fail unless the patches apply to the pinned release and are exactly
-    what ``export`` writes back."""
-    ref = pinned_ref()
+def check(series_list: list[Series]) -> int:
+    """Fail unless each series' patches apply to its pinned release and are
+    exactly what ``export`` writes back."""
+    return max(_check_series(series) for series in series_list)
+
+
+def _check_series(series: Series) -> int:
+    ref = pinned_ref(series)
+    print(f"Series {series.name}", flush=True)
     with tempfile.TemporaryDirectory() as scratch:
         scratch_root = Path(scratch)
-        generate(ref, scratch_root / "cpython")
+        generate(series, ref, scratch_root / "cpython")
         exported = {
             patch.name: patch.read_bytes()
             for patch in format_patches(scratch_root / "cpython", scratch_root / "out")
         }
-    committed = {patch.name: patch.read_bytes() for patch in find_patches()}
+    committed = {
+        patch.name: patch.read_bytes() for patch in find_patches(series.patches_dir)
+    }
     stale = sorted(
         [f"missing  {name}" for name in exported.keys() - committed.keys()]
         + [f"extra    {name}" for name in committed.keys() - exported.keys()]
@@ -292,32 +361,33 @@ def check() -> int:
         print(line)
     if stale:
         print(
-            f"The patches apply to CPython {ref} but are not what `export` writes; "
-            "run `sync` and `export`",
+            f"The {series.name} patches apply to CPython {ref} but are not what "
+            f"`export` writes; run `sync --series {series.name}` and `export`",
             file=sys.stderr,
         )
     return 1 if stale else 0
 
 
-def export() -> None:
-    """Write the checkout's ``base..kpython`` commits over the patch series."""
+def export(series: Series) -> None:
+    """Write the checkout's ``base..kpython`` commits over the series' patches."""
     with tempfile.TemporaryDirectory() as scratch:
-        patches = format_patches(WORK_DIR, Path(scratch))
-        PATCHES_DIR.mkdir(parents=True, exist_ok=True)
-        for patch in find_patches():
+        patches = format_patches(series.work_dir, Path(scratch))
+        series.patches_dir.mkdir(parents=True, exist_ok=True)
+        for patch in find_patches(series.patches_dir):
             patch.unlink()
         for patch in patches:
-            shutil.move(patch, PATCHES_DIR / patch.name)
-    for patch in find_patches():
+            shutil.move(patch, series.patches_dir / patch.name)
+    for patch in find_patches(series.patches_dir):
         print(patch.relative_to(REPO_ROOT))
     # The patches now belong to the checkout's release, and the checkout
     # matches them, so the next ``sync`` may reuse it.
-    ref = _read_stamp().get("ref") or pinned_ref()
-    UPSTREAM_FILE.write_text(ref + "\n", encoding="utf-8")
-    head, _ = _checkout_state(WORK_DIR)
-    STAMP_FILE.write_text(
+    ref = _read_stamp(series).get("ref") or pinned_ref(series)
+    series.upstream_file.write_text(ref + "\n", encoding="utf-8")
+    head, _ = _checkout_state(series.work_dir)
+    series.stamp_file.write_text(
         json.dumps(
-            {"ref": ref, "fingerprint": fingerprint(ref), "head": head}, indent=2
+            {"ref": ref, "fingerprint": fingerprint(series, ref), "head": head},
+            indent=2,
         )
         + "\n",
         encoding="utf-8",
@@ -350,21 +420,22 @@ def _restore_build_rewrites(checkout: Path) -> None:
         _git("checkout", "--quiet", "HEAD", "--", *changed, cwd=checkout)
 
 
-def build(extra: list[str], *, force: bool = False) -> int:
-    _restore_build_rewrites(WORK_DIR)
-    sync(pinned_ref(), force=force)
+def build(series: Series, extra: list[str], *, force: bool = False) -> int:
+    work_dir = series.work_dir
+    _restore_build_rewrites(work_dir)
+    sync(series, pinned_ref(series), force=force)
     # The build scripts assume a fresh checkout: a previous build's stamps
     # make ``make`` skip steps and run a stale interpreter. ``sync`` refuses
     # anything unexported, so only what git ignores is left to remove.
-    _git("clean", "--quiet", "-d", "--force", "-X", cwd=WORK_DIR)
+    _git("clean", "--quiet", "-d", "--force", "-X", cwd=work_dir)
     # They rebuild every dependency anyway, and fail on what the last run
     # installed (``ln -s`` onto an existing link).
-    if DEPS_DIR.exists():
-        _remove_tree(DEPS_DIR)
+    if series.deps_dir.exists():
+        _remove_tree(series.deps_dir)
     command = build_command(extra)
-    print(f"$ {' '.join(command)}  (in {WORK_DIR.relative_to(REPO_ROOT)})", flush=True)
+    print(f"$ {' '.join(command)}  (in {work_dir.relative_to(REPO_ROOT)})", flush=True)
     return subprocess.run(
-        command, cwd=WORK_DIR, check=False, env=_outside_venv()
+        command, cwd=work_dir, check=False, env=_outside_venv()
     ).returncode
 
 
@@ -390,34 +461,44 @@ def main(argv: list[str] | None = None) -> int:
 
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     commands = parser.add_subparsers(dest="command", required=True)
-    sync_parser = commands.add_parser("sync", help="regenerate build/cpython")
+    series_help = "release series, such as 3.14 (default: the only one)"
+    sync_parser = commands.add_parser("sync", help="regenerate build/<series>/cpython")
+    sync_parser.add_argument("--series", help=series_help)
     sync_parser.add_argument(
-        "--ref", help=f"CPython tag or commit (default: the latest {SERIES} release)"
+        "--ref", help="CPython tag or commit (default: the series' latest release)"
     )
     sync_parser.add_argument(
         "--force", action="store_true", help="discard local changes"
     )
-    commands.add_parser(
+    check_parser = commands.add_parser(
         "check", help="fail if the patches do not apply or are not canonical"
     )
-    commands.add_parser("export", help="write build/cpython's commits as patches")
+    check_parser.add_argument("--series", help="release series (default: every one)")
+    export_parser = commands.add_parser(
+        "export", help="write build/<series>/cpython's commits as patches"
+    )
+    export_parser.add_argument("--series", help=series_help)
     build_parser = commands.add_parser(
         "build", help="sync, then run the build script (arguments after --)"
     )
+    build_parser.add_argument("--series", help=series_help)
     build_parser.add_argument(
         "--force", action="store_true", help="discard local changes"
     )
     args = parser.parse_args(argv)
 
     try:
+        if args.command == "check":
+            return check(
+                [select_series(args.series)] if args.series else all_series()
+            )
+        series = select_series(args.series)
         if args.command == "sync":
-            sync(args.ref, force=args.force)
-        elif args.command == "check":
-            return check()
+            sync(series, args.ref, force=args.force)
         elif args.command == "export":
-            export()
+            export(series)
         else:
-            return build(extra, force=args.force)
+            return build(series, extra, force=args.force)
     except PatchError as error:
         print(error, file=sys.stderr)
         return 1

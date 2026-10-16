@@ -1,26 +1,29 @@
 # kpython
 
-A fully statically linked CPython, kept as a series of patches on top of
-CPython's latest 3.14 release instead of as a fork branch. The patches started
-as [MonolithPy](https://github.com/Nuitka/MonolithPy), split by topic.
+A fully statically linked CPython, kept as series of patches on top of
+CPython's latest releases instead of as fork branches: one series per CPython
+release series. The patches started as
+[MonolithPy](https://github.com/Nuitka/MonolithPy), split by topic.
 
 This repository holds only:
 
-- `tools/vendoring/cpython-upstream.txt`: the CPython release tag the patches apply to.
-- `tools/vendoring/patches/cpython/*.patch`: the patches, applied in name order.
-- `scripts/vendor_cpython.py`: builds the patched tree into `build/cpython`, which is never committed.
-- `scripts/import_monolith.py`: started the series from MonolithPy. It isn't needed to maintain the series.
+- `tools/vendoring/cpython-<series>/upstream.txt`: the CPython release tag a series' patches apply to, such as `v3.14.8`.
+- `tools/vendoring/cpython-<series>/patches/*.patch`: that series' patches, applied in name order.
+- `scripts/vendor_cpython.py`: builds a series' patched tree into `build/<series>/cpython`, which is never committed.
+- `scripts/import_monolith.py`: started the 3.14 series from MonolithPy. It isn't needed to maintain the series.
 
 ## Working on the patches
 
 ```console
-uv run scripts/vendor_cpython.py sync     # move to the latest 3.14 release
-uv run scripts/vendor_cpython.py check    # the patches apply to the pin, byte for byte as exported
-uv run scripts/vendor_cpython.py export   # write build/cpython's commits back as patches
-uv run scripts/vendor_cpython.py build    # sync the pin, then run the tree's build script
+uv run scripts/vendor_cpython.py sync --series 3.14     # move to the latest 3.14 release
+uv run scripts/vendor_cpython.py check                  # every series applies to its pin, byte for byte as exported
+uv run scripts/vendor_cpython.py export --series 3.14   # write build/3.14/cpython's commits back as patches
+uv run scripts/vendor_cpython.py build --series 3.14    # sync the pin, then run the tree's build script
 ```
 
-`build/cpython` is a git checkout with three branches:
+`--series` can be left out while there is only one series. Each series has its own checkout and build directory under `build/<series>/`, so series don't share build state.
+
+`build/<series>/cpython` is a git checkout with three branches:
 
 - `upstream`: the CPython release.
 - `base`: `upstream` with `Doc/`, `.github/`, `.azure-pipelines/` and `.devcontainer/` removed. Nothing in the build reads them, and deleting them in a patch would store every deleted line.
@@ -29,14 +32,16 @@ uv run scripts/vendor_cpython.py build    # sync the pin, then run the tree's bu
 To change a patch, commit on `kpython` (`git rebase -i base` to amend one),
 then run `export` and commit the patches.
 
-When a new 3.14 release comes out, `sync` fetches it along with the release the patches were exported against, and applies each patch with `git am --3way`. A patch whose context only moved merges by itself. When one really conflicts, `sync` stops in `build/cpython`:
+When a new release comes out, `sync` fetches it along with the release the patches were exported against, and applies each patch with `git am --3way`. A patch whose context only moved merges by itself. When one really conflicts, `sync` stops in `build/<series>/cpython`:
 
 1. Resolve the conflict and `git add` the files.
 2. Run `git am --continue`.
-3. Apply the remaining patches with `git am --3way --keep-cr ../../tools/vendoring/patches/cpython/00NN-*.patch`.
-4. Run `export`, which also moves the pin.
+3. Apply the remaining patches with `git am --3way --keep-cr ../../../tools/vendoring/cpython-<series>/patches/00NN-*.patch`.
+4. Run `export --series <series>`, which also moves the pin.
 
-CI runs `check` on every change. Every day it also tries `sync` against the latest release, and opens an issue when that fails.
+To start a new series, copy the previous series' directory to `tools/vendoring/cpython-<new series>` and `sync --series <new series>`: it merges the copied patches from the old release onto the new one, the same way.
+
+CI runs `check` on every change. Every day it also tries `sync` for each series against its latest release, and opens an issue when one fails.
 
 `build` runs `build.mac.sh`, `build.sh` or `build.bat` from the patched tree. Those are MonolithPy's scripts. They download and statically build the dependencies, and install into `~/Library/MonolithPy<version>-<arch>` or `/opt/monolithpy<version>` unless given a target directory after `--`.
 
