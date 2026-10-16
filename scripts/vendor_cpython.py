@@ -350,6 +350,10 @@ def _restore_build_rewrites(checkout: Path) -> None:
 def build(extra: list[str], *, force: bool = False) -> int:
     _restore_build_rewrites(WORK_DIR)
     sync(pinned_ref(), force=force)
+    # The build scripts assume a fresh checkout: a previous build's stamps
+    # make ``make`` skip steps and run a stale interpreter. ``sync`` refuses
+    # anything unexported, so only what git ignores is left to remove.
+    _git("clean", "--quiet", "-d", "--force", "-X", cwd=WORK_DIR)
     command = build_command(extra)
     print(f"$ {' '.join(command)}  (in {WORK_DIR.relative_to(REPO_ROOT)})", flush=True)
     return subprocess.run(
