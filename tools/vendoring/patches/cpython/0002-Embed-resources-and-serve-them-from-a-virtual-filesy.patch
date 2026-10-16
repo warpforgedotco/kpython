@@ -31,7 +31,7 @@ MonolithPy commits:
  Embedded/mp_embed.c                         | 3813 +++++++++++++++++++
  Embedded/mp_embed.cpp                       |  142 +
  Include/internal/pycore_fileutils_windows.h |   28 +-
- Include/mp_embed.h                          | 2014 ++++++++++
+ Include/mp_embed.h                          | 2015 ++++++++++
  Lib/mkembeddata.py                          |  568 +++
  Lib/rebuildembed.py                         |   39 +
  Lib/zipfile/__init__.py                     |  206 +
@@ -39,7 +39,7 @@ MonolithPy commits:
  tests/mp_embed/test_mp_embed.c              |  562 +++
  tests/mp_embed/test_mp_embed.cpp            |  363 ++
  tests/mp_embed/wsl_run.sh                   |   68 +
- 12 files changed, 7872 insertions(+), 22 deletions(-)
+ 12 files changed, 7873 insertions(+), 22 deletions(-)
  create mode 100644 Embedded/.gitignore
  create mode 100644 Embedded/mp_embed.c
  create mode 100644 Embedded/mp_embed.cpp
@@ -4073,10 +4073,10 @@ index b79aa9f..7e2b9c4 100644
  static inline BOOL _Py_GetFileInformationByName_ErrorIsTrustworthy(int error)
 diff --git a/Include/mp_embed.h b/Include/mp_embed.h
 new file mode 100644
-index 0000000..8f9342c
+index 0000000..16bad32
 --- /dev/null
 +++ b/Include/mp_embed.h
-@@ -0,0 +1,2014 @@
+@@ -0,0 +1,2015 @@
 +/*
 +# mp_embed
 +# Inspired by c-embed by nicholas mcdonald 2022
@@ -5140,10 +5140,11 @@ index 0000000..8f9342c
 + * exactly as before, and a subsequent fread/fclose hits our intercepts. */
 +
 +#ifdef __linux
-+/* Standard streams.  */
-+extern EFILE *stdin;		/* Standard input stream.  */
-+extern EFILE *stdout;		/* Standard output stream.  */
-+extern EFILE *stderr;		/* Standard error output stream.  */
++/* Standard streams. These are glibc's own FILE objects, renamed while
++ * <stdio.h> was included; declare them with glibc's type, as with fopen(). */
++extern FILE *stdin;		/* Standard input stream.  */
++extern FILE *stdout;		/* Standard output stream.  */
++extern FILE *stderr;		/* Standard error output stream.  */
 +#endif  /* __linux */
 +
 +/* File Opening and Closing */
