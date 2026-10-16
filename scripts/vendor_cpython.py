@@ -79,9 +79,12 @@ GIT_IDENTITY = (
     "core.autocrlf=false",
 )
 
-# The same options every time, so ``check`` can compare bytes.
+# The same options every time, so ``check`` can compare bytes. Full blob ids:
+# git abbreviates them to a length that grows with the repository, so a
+# checkout that has fetched two releases writes longer ones than ``check``.
 FORMAT_PATCH_OPTIONS = (
     "--quiet",
+    "--full-index",
     "--zero-commit",
     "--no-signature",
     "--no-numbered",
