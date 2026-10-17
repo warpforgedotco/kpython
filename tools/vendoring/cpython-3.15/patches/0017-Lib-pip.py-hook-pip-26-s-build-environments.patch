@@ -1,0 +1,59 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Kevin Turcios <turcioskevinr@gmail.com>
+Date: Fri, 16 Oct 2026 18:35:37 -0500
+Subject: [PATCH] Lib/pip.py: hook pip 26's build environments
+
+pip 26 made build_env a package, so the hooks that make build
+environments run this pip and record overlay prefixes stopped taking
+effect. Build environments then ran plain pip, which can't install
+mp3_14 wheels: building numpy from source failed to find OpenBLAS.
+
+Co-authored-by: wtfyd-agent[bot] <328989958+wtfyd-agent[bot]@users.noreply.github.com>
+---
+ Lib/pip.py | 24 +++++++++++++++---------
+ 1 file changed, 15 insertions(+), 9 deletions(-)
+
+diff --git a/Lib/pip.py b/Lib/pip.py
+index 40c5ffee94b0339abd671ee2346fb2a7eb2c452b..7737789abdb869c434dd291e0001df1840bd2960 100644
+--- a/Lib/pip.py
++++ b/Lib/pip.py
+@@ -215,24 +215,30 @@ def get_runnable_pip() -> str:
+     return my_path
+ 
+ 
+-import pip._internal.build_env
++# pip 26 made build_env a package; the installer imports get_runnable_pip by
++# name, so it has to be replaced there for build envs to run this pip.
++import pip._internal.build_env.installer as _build_env_installer
+ 
+-pip._internal.build_env.get_runnable_pip = get_runnable_pip
++_build_env_installer.get_runnable_pip = get_runnable_pip
+ 
+ # Each build-isolation subprocess pip runs in its own process with a fresh
+ # MONOLITHPY_OVERLAY_PREFIXES env var. When pip creates a second build-env
+ # (e.g. for backend deps after build-system requires), the new subprocess
+ # doesn't inherit overlay prefixes registered by the previous subprocess.
+ # Fix: register the prefix in the *parent* pip's env before spawning the
+-# subprocess so it inherits via environment.
+-_orig_install_requirements = pip._internal.build_env.BuildEnvironment.install_requirements
++# subprocess so it inherits via environment. Every build env class installs
++# through one of these installers.
++def _track_overlay_prefix(installer_class):
++    orig_install = installer_class.install
+ 
+-def _install_requirements_with_overlay_tracking(self, requirements, prefix_as_string, *, kind, for_req=None):
+-    prefix = self._prefixes[prefix_as_string]
+-    rebuildpython._register_overlay_prefix(prefix.path)
+-    return _orig_install_requirements(self, requirements, prefix_as_string, kind=kind, for_req=for_req)
++    def install(self, requirements, prefix, *, kind, for_req=None):
++        rebuildpython._register_overlay_prefix(prefix.path)
++        return orig_install(self, requirements, prefix, kind=kind, for_req=for_req)
+ 
+-pip._internal.build_env.BuildEnvironment.install_requirements = _install_requirements_with_overlay_tracking
++    installer_class.install = install
++
++_track_overlay_prefix(_build_env_installer.SubprocessBuildEnvironmentInstaller)
++_track_overlay_prefix(_build_env_installer.InprocessBuildEnvironmentInstaller)
+ 
+ import pip._internal.cli.req_command
+ 

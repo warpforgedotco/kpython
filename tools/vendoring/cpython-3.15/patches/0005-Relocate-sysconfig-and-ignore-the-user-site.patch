@@ -1,0 +1,124 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Maxwell Dreytser <admin@mdtech.us>
+Date: Tue, 23 Dec 2025 00:44:27 -0500
+Subject: [PATCH] Relocate sysconfig and ignore the user site
+
+The installation can be moved: sysconfig rewrites the configure-time
+prefix and dependency prefix to where it runs from, and survives a
+missing _sysconfigdata. SOABI is mp3.14. The user base is None in
+both site and sysconfig, so a system Python's user packages never
+leak in.
+
+Split from MonolithPy 66fb6effd653 (https://github.com/Nuitka/MonolithPy.git).
+
+MonolithPy commits:
+  3629477b6c All Python 3.11 Based Changes
+  39ae264471 Implement new package-wide symbol analysis and renaming.
+  ef933f04fd Complete rename. Fix all package support on macos.
+  3f7769a369 Fix portability of build
+---
+ Lib/site.py               |  1 +
+ Lib/sysconfig/__init__.py | 47 ++++++++++++++++++---------------------
+ 2 files changed, 23 insertions(+), 25 deletions(-)
+
+diff --git a/Lib/site.py b/Lib/site.py
+index 89e136d7b105dbb25ecce332f2604be45e08dbcf..145bdcd561169d679ec4a87165cf1aad5d6f4a43 100644
+--- a/Lib/site.py
++++ b/Lib/site.py
+@@ -649,6 +649,7 @@ def _get_implementation():
+ 
+ # Copy of sysconfig._getuserbase()
+ def _getuserbase():
++    return None  # Do not try to load stuff from user dirs to avoid contamination from system python.
+     env_base = os.environ.get("PYTHONUSERBASE", None)
+     if env_base:
+         return env_base
+diff --git a/Lib/sysconfig/__init__.py b/Lib/sysconfig/__init__.py
+index 4f8ebf15d367d236a044904ba7a1518f67d81ad1..8ec4de2313c2a63ef25e2dfab4440ede04f95a1a 100644
+--- a/Lib/sysconfig/__init__.py
++++ b/Lib/sysconfig/__init__.py
+@@ -112,6 +112,7 @@ def _get_implementation():
+ # NOTE: site.py has copy of this function.
+ # Sync it when modify this function.
+ def _getuserbase():
++    return None  # MONOLITHPY: Do not try to load stuff from user dirs to avoid contamination from system python.
+     env_base = os.environ.get("PYTHONUSERBASE", None)
+     if env_base:
+         return env_base
+@@ -175,6 +176,8 @@ def joinuser(*args):
+ _PY_VERSION = sys.version.split()[0]
+ _PY_VERSION_SHORT = f'{sys.version_info[0]}.{sys.version_info[1]}'
+ _PY_VERSION_SHORT_NO_DOT = f'{sys.version_info[0]}{sys.version_info[1]}'
++_PREFIX = os.path.normpath(sys.prefix)
++_EXEC_PREFIX = os.path.normpath(sys.exec_prefix)
+ _BASE_PREFIX = os.path.normpath(sys.base_prefix)
+ _BASE_EXEC_PREFIX = os.path.normpath(sys.base_exec_prefix)
+ # Mutex guarding initialization of _CONFIG_VARS.
+@@ -519,14 +522,23 @@ def _init_config_vars():
+         abiflags = ''
+ 
+     if os.name == 'posix':
+-        _init_posix(_CONFIG_VARS)
+-        # If we are cross-compiling, load the prefixes from the Makefile instead.
+-        if '_PYTHON_PROJECT_BASE' in os.environ:
+-            prefix = _CONFIG_VARS['host_prefix']
+-            exec_prefix = _CONFIG_VARS['host_exec_prefix']
+-            base_prefix = _CONFIG_VARS['host_prefix']
+-            base_exec_prefix = _CONFIG_VARS['host_exec_prefix']
+-            abiflags = _CONFIG_VARS['ABIFLAGS']
++        try:
++            _init_posix(_CONFIG_VARS)
++            orig_deps_prefix = _CONFIG_VARS["CONFIG_ARGS"].split("___ORIG_DEPS_PREFIX=", 2)[1].split("___'", 2)[0]
++            orig_prefix = _CONFIG_VARS['prefix']
++            base_deps_location = os.path.join(_PREFIX, "dependency_libs", "base")
++            for var in _CONFIG_VARS:
++                if isinstance(_CONFIG_VARS[var], str):
++                    _CONFIG_VARS[var] = _CONFIG_VARS[var].replace(orig_prefix, _PREFIX).replace(orig_deps_prefix, base_deps_location)
++            # If we are cross-compiling, load the prefixes from the Makefile instead.
++            if '_PYTHON_PROJECT_BASE' in os.environ:
++                prefix = _CONFIG_VARS['host_prefix']
++                exec_prefix = _CONFIG_VARS['host_exec_prefix']
++                base_prefix = _CONFIG_VARS['host_prefix']
++                base_exec_prefix = _CONFIG_VARS['host_exec_prefix']
++                abiflags = _CONFIG_VARS['ABIFLAGS']
++        except ModuleNotFoundError:
++            pass
+ 
+     # Normalized versions of prefix and exec_prefix are handy to have;
+     # in fact, these are the standard versions used most places in the
+@@ -542,6 +554,7 @@ def _init_config_vars():
+     _CONFIG_VARS['platbase'] = exec_prefix
+     _CONFIG_VARS['projectbase'] = _PROJECT_BASE
+     _CONFIG_VARS['platlibdir'] = sys.platlibdir
++    _CONFIG_VARS['SOABI'] = 'mp3.15'
+     _CONFIG_VARS['implementation'] = _get_implementation()
+     _CONFIG_VARS['implementation_lower'] = _get_implementation().lower()
+     _CONFIG_VARS['abiflags'] = abiflags
+@@ -559,26 +572,10 @@ def _init_config_vars():
+         # the init-function.
+         _CONFIG_VARS['userbase'] = _getuserbase()
+ 
++
+     # e.g., 't' for free-threaded or '' for default build
+     _CONFIG_VARS['abi_thread'] = 't' if _CONFIG_VARS.get('Py_GIL_DISABLED') else ''
+ 
+-    # Always convert srcdir to an absolute path
+-    srcdir = _CONFIG_VARS.get('srcdir', _PROJECT_BASE)
+-    if os.name == 'posix':
+-        if _PYTHON_BUILD:
+-            # If srcdir is a relative path (typically '.' or '..')
+-            # then it should be interpreted relative to the directory
+-            # containing Makefile.
+-            base = os.path.dirname(get_makefile_filename())
+-            srcdir = os.path.join(base, srcdir)
+-        else:
+-            # srcdir is not meaningful since the installation is
+-            # spread about the filesystem.  We choose the
+-            # directory containing the Makefile since we know it
+-            # exists.
+-            srcdir = os.path.dirname(get_makefile_filename())
+-    _CONFIG_VARS['srcdir'] = _safe_realpath(srcdir)
+-
+     # OS X platforms require special customization to handle
+     # multi-architecture, multi-os-version installers
+     if sys.platform == 'darwin':

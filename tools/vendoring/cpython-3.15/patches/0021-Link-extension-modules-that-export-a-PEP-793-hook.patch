@@ -1,0 +1,253 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Kevin Turcios <turcioskevinr@gmail.com>
+Date: Fri, 16 Oct 2026 18:37:51 -0500
+Subject: [PATCH] Link extension modules that export a PEP 793 hook
+
+Python 3.15 lets an extension module export PyModExport_<name>, a slots
+array, instead of PyInit_<name> (PEP 793). CPython loads export hooks
+only from shared libraries: the inittab holds init functions, and
+create_builtin() calls nothing else. The relink tooling also found
+modules by their PyInit_ symbol alone, so a package that switches to an
+export hook would be left out of the interpreter.
+
+_PyImport_AppendInittabExport() registers an export hook as an inittab
+entry, so is_builtin() and sys.builtin_module_names see it as before,
+and records it; create_builtin() runs recorded hooks through
+import_run_modexport(), as for a shared library. rebuildpython.py
+registers export hooks through it, preferring them over PyInit_ as
+CPython's loader does, and the symbol renaming treats PyModExport_
+symbols like PyInit_ ones.
+
+Co-authored-by: wtfyd-agent[bot] <328989958+wtfyd-agent[bot]@users.noreply.github.com>
+---
+ Include/cpython/import.h |  7 +++++++
+ Lib/__mp__/common.py     |  9 ++++++++-
+ Lib/__mp__/darwin.py     |  4 ++--
+ Lib/__mp__/linux.py      |  4 ++--
+ Lib/__mp__/windows.py    |  6 +++---
+ Lib/rebuildpython.py     | 23 +++++++++++++++++++----
+ Python/import.c          | 37 +++++++++++++++++++++++++++++++++++++
+ 7 files changed, 78 insertions(+), 12 deletions(-)
+
+diff --git a/Include/cpython/import.h b/Include/cpython/import.h
+index 149a20af8b9cbb2103de05d70414fcfbfa17631c..ae1ba9954310784b33509312ccbfd429d1849971 100644
+--- a/Include/cpython/import.h
++++ b/Include/cpython/import.h
+@@ -10,6 +10,13 @@ struct _inittab {
+ PyAPI_DATA(struct _inittab *) PyImport_Inittab;
+ PyAPI_FUNC(int) PyImport_ExtendInittab(struct _inittab *newtab);
+ 
++// MonolithPy: register a statically linked extension module's PEP 793
++// export hook (PyModExport_<name>), as PyImport_AppendInittab() does for
++// PyInit_<name>. Like it, call this before Py_Initialize().
++PyAPI_FUNC(int) _PyImport_AppendInittabExport(
++    const char *name,
++    struct PySlot *(*exportfunc)(void));
++
+ // Custom importers may use this API to initialize statically linked
+ // extension modules directly from a spec and init function,
+ // without needing to go through inittab
+diff --git a/Lib/__mp__/common.py b/Lib/__mp__/common.py
+index 30f4dd45b8f551d053846e173ebecf1c968aa70f..1008a00f0a86e83dd0d12e6a18a05f91f1072efa 100644
+--- a/Lib/__mp__/common.py
++++ b/Lib/__mp__/common.py
+@@ -11,6 +11,13 @@
+ import sysconfig
+ import tempfile
+ from wheel.wheelfile import WheelFile
++
++
++def is_module_entry_symbol(name):
++    """Whether ``name`` is an extension module's entry point: ``PyInit_<name>``,
++    or the PEP 793 export hook ``PyModExport_<name>`` (Python 3.15), with or
++    without the leading underscore some object formats add."""
++    return name.lstrip("_").startswith(("PyInit_", "PyModExport_"))
+ from email import message_from_bytes
+ from email.message import Message
+ 
+@@ -935,7 +942,7 @@ def extract_library(lib_path):
+                         except ValueError:
+                             continue
+ 
+-                        if sym_name.startswith("PyInit_") or sym_name.startswith("_PyInit_") or '@' in sym_name or '?' in sym_name:
++                        if is_module_entry_symbol(sym_name) or '@' in sym_name or '?' in sym_name:
+                             continue
+ 
+                         # Sort the contained symbols into ones that are defined in this object file and ones that this object file references.
+diff --git a/Lib/__mp__/darwin.py b/Lib/__mp__/darwin.py
+index f2c9da30a6cee63cddad9eea6800cf1d09480617..0100e2924fb5c1282a37f36c30bbf536c6fafbe7 100644
+--- a/Lib/__mp__/darwin.py
++++ b/Lib/__mp__/darwin.py
+@@ -83,7 +83,7 @@ def rename_symbols_in_file(target_lib, suffix, protected_symbols=[]):
+                 for sym in obj_symbols:
+                     if any(re.fullmatch(x, sym[0]) for x in protected_symbols):
+                         keep_symbols.add(sym[0])
+-                    if sym[0].startswith("PyInit_") or sym[0].startswith("_PyInit_") or (not re.fullmatch(r"[a-zA-Z0-9_-]+", sym[0]) and "pybind" not in sym[0]):
++                    if is_module_entry_symbol(sym[0]) or (not re.fullmatch(r"[a-zA-Z0-9_-]+", sym[0]) and "pybind" not in sym[0]):
+                         keep_symbols.add(sym[0])
+                     if ' u ' in sym[1].lower():
+                         unmatched_symbols.add(sym[0])
+@@ -126,7 +126,7 @@ def rename_init_symbol_in_file(target_lib):
+                 obj_symbols = [(x[x.rindex(' ') + 1:], x) for x in symbol_data if len(x) > 3]
+                 obj_symbols = [x for x in obj_symbols if not x[0].startswith(".")]
+                 for sym in obj_symbols:
+-                    if sym[0].startswith("PyInit_") or sym[0].startswith("_PyInit_") or \
++                    if is_module_entry_symbol(sym[0]) or \
+                             "pyx_CommonTypesMetaclass" in sym[0] or \
+                             "f2pyinittypes" in sym[0] or \
+                             ("pybind11" in sym[0] and '@' not in sym[0] and '?' not in sym[0]):
+diff --git a/Lib/__mp__/linux.py b/Lib/__mp__/linux.py
+index 1fdafa9bd5a149f2c94c285b7b3e8eb2d376fa98..ce9bb30b6d4e6db5ef86a051ab1c056535a13781 100644
+--- a/Lib/__mp__/linux.py
++++ b/Lib/__mp__/linux.py
+@@ -169,7 +169,7 @@ def rename_symbols_in_file(target_lib, suffix, protected_symbols=[]):
+                 for sym_name, full_line in obj_symbols:
+                     if any(re.fullmatch(pattern, sym_name) for pattern in protected_symbols):
+                         keep_symbols.add(sym_name)
+-                    if sym_name.startswith("PyInit_") or sym_name.startswith("_PyInit_") or (not re.fullmatch(r"[a-zA-Z0-9_-]+", sym_name) and "pybind" not in sym_name):
++                    if is_module_entry_symbol(sym_name) or (not re.fullmatch(r"[a-zA-Z0-9_-]+", sym_name) and "pybind" not in sym_name):
+                         keep_symbols.add(sym_name)
+                     if ' U ' in full_line or full_line.strip().startswith('U '):
+                         unmatched_symbols.add(sym_name)
+@@ -220,7 +220,7 @@ def rename_init_symbol_in_file(target_lib):
+                 obj_symbols = [s for s in obj_symbols if not s[0].startswith(".")]
+ 
+                 for sym_name, full_line in obj_symbols:
+-                    if (sym_name.startswith("PyInit_") or sym_name.startswith("_PyInit_") or
++                    if (is_module_entry_symbol(sym_name) or
+                             "pyx_CommonTypesMetaclass" in sym_name or
+                             "f2pyinittypes" in sym_name or
+                             ("pybind11" in sym_name and '@' not in sym_name and '?' not in sym_name)) and \
+diff --git a/Lib/__mp__/windows.py b/Lib/__mp__/windows.py
+index 87d316c2d26a083dabef5427fd3f0b4ec9a3c798..f826ce914a4ad276ee2d485081633c04b401cfd1 100644
+--- a/Lib/__mp__/windows.py
++++ b/Lib/__mp__/windows.py
+@@ -247,7 +247,7 @@ def rename_symbols_in_file(target_lib, suffix, protected_symbols=None):
+                 for sym in obj_symbols:
+                     if any(re.fullmatch(x, sym[0]) for x in protected_symbols):
+                         keep_symbols.add(sym[0])
+-                    if sym[0].startswith("PyInit_") or (not re.fullmatch(r"[a-zA-Z0-9_-]+", sym[0]) and "pybind" not in sym[0]):
++                    if is_module_entry_symbol(sym[0]) or (not re.fullmatch(r"[a-zA-Z0-9_-]+", sym[0]) and "pybind" not in sym[0]):
+                         keep_symbols.add(sym[0])
+                     if ' u ' in sym[1].lower():
+                         unmatched_symbols.add(sym[0])
+@@ -303,8 +303,8 @@ def rename_init_symbol_in_file(target_lib):
+                     except ValueError:
+                         continue  # Skip lines not matching expected format
+ 
+-                    # Check if it's a PyInit symbol and if it's defined (not 'U')
+-                    if ((sym_name.startswith("PyInit_") or sym_name.startswith("_PyInit_") or
++                    # Check if it's a module entry symbol and if it's defined (not 'U')
++                    if ((is_module_entry_symbol(sym_name) or
+                             "pyx_CommonTypesMetaclass" in sym_name or
+                         ("pybind11" in sym_name and '@' not in sym_name and '?' not in sym_name)) and
+                             not (' u ' in line.lower() or line.lower().startswith('u '))) or "f2pyinittypes" in sym_name:
+diff --git a/Lib/rebuildpython.py b/Lib/rebuildpython.py
+index d00bc7892650a1046b87d8ebdae0f1fc922900e4..9abe275f9a3318b270c05e57a39db52bb03ef01a 100644
+--- a/Lib/rebuildpython.py
++++ b/Lib/rebuildpython.py
+@@ -58,7 +58,8 @@ def getPythonInitFunctions(compiler, filename):
+     library2undefined_symbols[filename] = undefined - defined
+     functions = [x[1:] if x.startswith("_") else x for x in functions]
+     initFunctions = [
+-        x for x in functions if x.startswith("init" if str is bytes else "PyInit_")
++        x for x in functions
++        if (x.startswith("init") if str is bytes else x.startswith(("PyInit_", "PyModExport_")))
+     ]
+ 
+     initFunctions = [
+@@ -470,15 +471,29 @@ def _identity(p):
+ 
+         module_basename = module_fullname.split(".")[-1]
+ 
+-        module_initfunc_name = ("init" if str is bytes else "PyInit_") + module_basename
++        # A PEP 793 export hook (Python 3.15) wins over PyInit_, as it does
++        # when CPython loads a shared library that defines both.
++        exportFunctions = [x for x in initFunctions if x.startswith("PyModExport_")]
++        if exportFunctions:
++            initFunctions = exportFunctions
++            module_initfunc_name = "PyModExport_" + module_basename
++        else:
++            module_initfunc_name = ("init" if str is bytes else "PyInit_") + module_basename
+ 
+         # We might have packages that rename their build functioons.
+         if module_initfunc_name not in initFunctions:
+             module_initfunc_name = initFunctions[-1]
+ 
+-        staticinitheader += "   extern  PyObject* " + module_initfunc_name + "(void);\n"
++        if exportFunctions:
++            staticinitheader += "   extern  struct PySlot* " + module_initfunc_name + "(void);\n"
++            append_function = "_PyImport_AppendInittabExport"
++        else:
++            staticinitheader += "   extern  PyObject* " + module_initfunc_name + "(void);\n"
++            append_function = "PyImport_AppendInittab"
+         inittab_code += (
+-            '   PyImport_AppendInittab("'
++            "   "
++            + append_function
++            + '("'
+             + module_fullname
+             + '", '
+             + module_initfunc_name
+diff --git a/Python/import.c b/Python/import.c
+index b9290eba29d864401899b74b239ce5bb7ffbdb47..3db1d1fe3d16ed3022a469fcdbf05df6a7ccbce1 100644
+--- a/Python/import.c
++++ b/Python/import.c
+@@ -2487,6 +2487,24 @@ is_builtin(PyObject *name)
+     return 0;
+ }
+ 
++/* Export hooks registered with _PyImport_AppendInittabExport().  Their
++   inittab entries hold the hook cast to an init function, so that the
++   lookups by name above and sys.builtin_module_names see them unchanged;
++   create_builtin() checks this list to call them as export hooks. */
++static PyModExportFunction *inittab_exports = NULL;
++static size_t inittab_exports_count = 0;
++
++static int
++is_inittab_export(PyModInitFunction func)
++{
++    for (size_t i = 0; i < inittab_exports_count; i++) {
++        if ((PyModInitFunction)inittab_exports[i] == func) {
++            return 1;
++        }
++    }
++    return 0;
++}
++
+ static struct _inittab*
+ lookup_inittab_entry(const struct _Py_ext_module_loader_info* info)
+ {
+@@ -2556,6 +2574,12 @@ create_builtin(
+         goto finally;
+     }
+ 
++    if (is_inittab_export(p0)) {
++        mod = import_run_modexport(
++            tstate, (PyModExportFunction)p0, &info, spec);
++        goto finally;
++    }
++
+ 
+ #ifdef Py_GIL_DISABLED
+     // This call (and the corresponding call to _PyImport_CheckGILForModule())
+@@ -2664,6 +2688,19 @@ PyImport_ExtendInittab(struct _inittab *newtab)
+ 
+ /* Shorthand to add a single entry given a name and a function */
+ 
++int
++_PyImport_AppendInittabExport(const char *name, PySlot *(*exportfunc)(void))
++{
++    PyModExportFunction *exports = PyMem_RawRealloc(
++        inittab_exports, (inittab_exports_count + 1) * sizeof(*exports));
++    if (exports == NULL) {
++        return -1;
++    }
++    inittab_exports = exports;
++    inittab_exports[inittab_exports_count++] = exportfunc;
++    return PyImport_AppendInittab(name, (PyObject *(*)(void))exportfunc);
++}
++
+ int
+ PyImport_AppendInittab(const char *name, PyObject* (*initfunc)(void))
+ {

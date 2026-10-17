@@ -1,0 +1,97 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Kevin Turcios <turcioskevinr@gmail.com>
+Date: Fri, 16 Oct 2026 19:25:46 -0500
+Subject: [PATCH] __mp__: look only at this build's pip build environments
+
+Recipe commands ran with every pip-build-env-*/overlay/bin and
+pip-build-env-*/normal/bin in the temp directory on PATH, in directory
+listing order, and build tools and dependency libraries were looked up
+in every pip-build-env-*/overlay there. Those include other builds',
+finished or still running. Their scripts can't import their packages
+here, so meson found a foreign cython that failed: numpy's build
+stopped at "Unknown compiler(s): [['cython'], ['cython3']]", or with
+"Compiler cython cannot transpile programs" when the listing order put
+another one first.
+
+Use the build environments this build registered instead: the ones on
+sys.path, then the prefixes Lib/pip.py records in
+MONOLITHPY_OVERLAY_PREFIXES, innermost first.
+
+Co-authored-by: wtfyd-agent[bot] <328989958+wtfyd-agent[bot]@users.noreply.github.com>
+---
+ Lib/__mp__/common.py | 46 +++++++++++++++++++-------------------------
+ 1 file changed, 20 insertions(+), 26 deletions(-)
+
+diff --git a/Lib/__mp__/common.py b/Lib/__mp__/common.py
+index ba41e3a4abd5c531e1d6581a3e0d8c5090519aa2..30f4dd45b8f551d053846e173ebecf1c968aa70f 100644
+--- a/Lib/__mp__/common.py
++++ b/Lib/__mp__/common.py
+@@ -237,23 +237,25 @@ def download_extract(url, destination):
+         extract_archive(downloaded_file, destination)
+ 
+ 
++def _registered_pip_prefixes():
++    """This build's pip build environment prefixes, innermost first.
++
++    Lib/pip.py records each prefix in MONOLITHPY_OVERLAY_PREFIXES before
++    installing into it, and nested pips inherit the variable. Other
++    pip-build-env-* directories in the temp directory belong to other builds,
++    finished or still running, and their scripts can't import their packages
++    here."""
++    prefixes = os.environ.get("MONOLITHPY_OVERLAY_PREFIXES", "").split(os.pathsep)
++    return [prefix for prefix in reversed(prefixes) if prefix]
++
++
+ def _get_pip_overlay_script_dirs():
+-    import tempfile
+-    dirs = []
+-    seen = set()
+     scripts_name = "Scripts" if os.name == "nt" else "bin"
+-    try:
+-        tmpdir = tempfile.gettempdir()
+-        for entry in os.listdir(tmpdir):
+-            if entry.startswith("pip-build-env-"):
+-                for sub in ("overlay", "normal"):
+-                    scripts = os.path.join(tmpdir, entry, sub, scripts_name)
+-                    norm = os.path.normcase(scripts)
+-                    if norm not in seen and os.path.isdir(scripts):
+-                        seen.add(norm)
+-                        dirs.append(scripts)
+-    except Exception:
+-        pass
++    dirs = []
++    for base_path in get_all_pip_base_paths():
++        scripts = os.path.join(base_path, scripts_name)
++        if scripts not in dirs and os.path.isdir(scripts):
++            dirs.append(scripts)
+     return dirs
+ 
+ 
+@@ -494,8 +496,6 @@ def get_pip_base_path():
+ 
+ 
+ def get_all_pip_base_paths():
+-    import tempfile
+-
+     seen = set()
+     paths = []
+ 
+@@ -519,15 +519,9 @@ def _add_overlay(overlay_path):
+             base = normalized[:normalized.index(overlay_marker) + len(overlay_marker) - 1]
+             _add_overlay(base)
+ 
+-    # Also scan the system temp dir — outer pip overlays are visible here even if not in sys.path
+-    try:
+-        tmpdir = tempfile.gettempdir()
+-        for entry in os.listdir(tmpdir):
+-            if entry.startswith("pip-build-env-"):
+-                overlay = os.path.join(tmpdir, entry, "overlay")
+-                _add_overlay(overlay)
+-    except Exception:
+-        pass
++    # Also the outer pips' build environments, which aren't on sys.path.
++    for prefix in _registered_pip_prefixes():
++        _add_overlay(prefix)
+ 
+     return paths
+ 

@@ -1,0 +1,48 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Kevin Turcios <turcioskevinr@gmail.com>
+Date: Fri, 16 Oct 2026 18:37:51 -0500
+Subject: [PATCH] build.sh, build.mac.sh: build the stub dynamic loader
+
+Python.h undefines HAVE_DYNAMIC_LOADING, but configure finds dlopen and
+picks dynload_shlib.c, which 3.15 no longer compiles without it: its
+dl_funcptr typedef moved inside #ifdef HAVE_DYNAMIC_LOADING. Pass
+DYNLOADFILE=dynload_stub.o, the loader CPython uses where there is no
+dynamic loading. Nothing reads the loader's suffix table: with
+HAVE_DYNAMIC_LOADING undefined, _imp.extension_suffixes() returns ".a".
+
+Co-authored-by: wtfyd-agent[bot] <328989958+wtfyd-agent[bot]@users.noreply.github.com>
+---
+ build.mac.sh | 4 +++-
+ build.sh     | 4 +++-
+ 2 files changed, 6 insertions(+), 2 deletions(-)
+
+diff --git a/build.mac.sh b/build.mac.sh
+index 3a43c0a7140bc23bfae36b67f1f3272684e1f8b2..51e799e337f969a40f638bb2f511edc34d79ec4e 100755
+--- a/build.mac.sh
++++ b/build.mac.sh
+@@ -401,7 +401,9 @@ if [[ "$LTO" == "1" ]]; then
+     LTO_BUILD_OPT=--with-lto
+ fi
+ 
+-./configure "--prefix=$target" --disable-shared --enable-ipv6 --enable-unicode=ucs4 \
++# Python.h turns dynamic loading off, so build the stub loader: 3.15's
++# dynload_shlib.c no longer compiles without HAVE_DYNAMIC_LOADING.
++./configure "--prefix=$target" --disable-shared --enable-ipv6 --enable-unicode=ucs4 DYNLOADFILE=dynload_stub.o \
+   --enable-optimizations $LTO_BUILD_OPT --with-computed-gotos --with-fpectl --without-readline \
+   --with-system-expat --with-system-libmpdec \
+   CC="$CC" \
+diff --git a/build.sh b/build.sh
+index 5fb9e4d1302b74ca4024c2d8c7aa2c3a2508fe0e..2c882f1e870ce189949e78f1109bfecbbac757d1 100755
+--- a/build.sh
++++ b/build.sh
+@@ -558,7 +558,9 @@ export "CXXFLAGS=-I${PREFIX}/include -fPIC -flto -fuse-linker-plugin -fno-fat-lt
+ export "CPPFLAGS=-I${PREFIX}/include"
+ 
+ # The UCS4 has best compatibility with wheels on PyPI it seems.
+-./configure "--prefix=$target" --disable-shared --enable-ipv6 --enable-unicode=ucs4 \
++# Python.h turns dynamic loading off, so build the stub loader: 3.15's
++# dynload_shlib.c no longer compiles without HAVE_DYNAMIC_LOADING.
++./configure "--prefix=$target" --disable-shared --enable-ipv6 --enable-unicode=ucs4 DYNLOADFILE=dynload_stub.o \
+   --enable-optimizations --with-lto --with-computed-gotos --with-fpectl --without-readline \
+   --with-system-expat --with-system-libmpdec \
+   CC="$CC" \

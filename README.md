@@ -47,6 +47,10 @@ CI runs `check` on every change. Every day it also tries `sync` for each series 
 
 ## The patches
 
+Each series has the same patches, numbered the same way. 0001 to 0011 are MonolithPy's changes; 0012 onward are kpython's own, one standalone patch each.
+
+### MonolithPy's patches
+
 | Patch | What it does |
 | --- | --- |
 | 0001 PathCch | A private PathCch implementation, so Windows 7 can load the interpreter. |
@@ -59,23 +63,35 @@ CI runs `check` on every change. Every day it also tries `sync` for each series 
 | 0008 Windows build | PCbuild builds statically. The dependencies come from `Nuitka/MonolithPy-source-deps` and `-bin-deps`. |
 | 0009 Unix build | `build.sh` and `build.mac.sh`. |
 | 0010 Tests | Adapts the test suite to a single binary that can't start a plain CPython. |
-| 0011 Branding | MonolithPy's README, icons and NuGet packaging. It's kept last, so rebranding means replacing one patch. |
+| 0011 Branding | MonolithPy's README, icons and NuGet packaging. kpython's patches don't touch its files, so rebranding means replacing this one patch. |
 
-Patches are split by file, not by hunk. A file that serves several topics belongs to the one it serves most, and that patch's message says what else the file carries. Only the whole series is meant to build; a prefix of it may not.
+They are split by file, not by hunk. A file that serves several topics belongs to the one it serves most, and that patch's message says what else the file carries. Only the whole series is meant to build; a prefix of it may not.
 
-### Differences from MonolithPy
+They hold only MonolithPy's changes, carried to each release: in the 3.14 series they are MonolithPy `66fb6eff` moved to v3.14.8, and in the 3.15 series the same moved to v3.15.0. Moving to a release resolves conflicts inside them, so that each change does the same thing on the new release. Anything that does something MonolithPy doesn't, such as a bug fix, is a kpython patch instead.
 
-On v3.14.6, the series reproduces MonolithPy `66fb6eff` exactly, except for four things:
+On v3.14.6, 0001 to 0011 reproduce MonolithPy `66fb6eff` exactly, except for:
 
 - **Pruned paths:** the paths `base` removes (see above).
 - **MonolithPy's own CI:** its `.github/` workflows are left out.
 - **Line endings:** `Programs/python.c` and three `Tools/msi/*.wxs` files keep upstream's LF. MonolithPy had changed them to CRLF without changing anything else.
-- **macOS PGO (0009):** `build.mac.sh` uses Xcode's `llvm-profdata` with its default Apple clang, so a newer one first on `PATH` (Homebrew's llvm) can't reject the profiles with "raw profile version mismatch". The same goes for clang and `llvm-profdata` from other sources.
-- **Version detection (0009):** `build.sh` and `build.mac.sh` read the Python version from `Include/patchlevel.h`. MonolithPy took it from the git branch name (`3.14`), which breaks on any other branch. `build.mac.sh` also computes it before its default target, which never had the version in it.
-- **Failed `fdopen`/`freopen` (0002):** `mp_fdopen` wrapped the NULL from a failed `fdopen` instead of returning NULL, so callers crashed on their next stdio call (numpy's `test_fromfile_failed_fdopen_closes_dup` segfaulted in `ftello`). `mp_freopen` passed its new wrapper to `freopen` instead of the caller's stream. Both now return NULL on failure, and `mp_freopen` keeps the caller's wrapper.
-- **Standard streams on Linux (0002):** `mp_embed.h` declared `stdin`, `stdout` and `stderr` as `EFILE *`, though they are glibc's `FILE` objects and `fopen()` and friends return `FILE *`. Dependencies built with `mp_embed.h` included then passed `EFILE *` where `FILE *` is expected, which GCC 14 and later reject: OpenSSL 3.5.7's `apps/lib/apps.c` failed with GCC 15.2. They are now declared `FILE *`.
-- **Wheel cache key (0006):** `Lib/pip.py` caches each installed wheel's files and keyed the cache by the wheel's filename alone. A wheel built from an sdist has the same name as the index's prebuilt wheel for that version, so installing it put the prebuilt files back. The key now includes the wheel's SHA-256.
 - **Find-and-replace renames:** these were kept as-is, and are probably side effects of a global `cp`/`np` → `mp` replacement. 0010 renames `posix_spawnp_test_program` to `posix_spawmp_test_program` and `np_ds_req` to `mp_ds_req`.
+
+### kpython's patches
+
+| Patch | Series | What it does |
+| --- | --- | --- |
+| 0012 | both | `build.mac.sh` merges PGO profiles with Xcode's `llvm-profdata` when it uses Apple clang. A newer one first on `PATH`, such as Homebrew's llvm, rejected them with "raw profile version mismatch". |
+| 0013 | both | `build.sh` and `build.mac.sh` read the Python version from `Include/patchlevel.h`. MonolithPy took it from the git branch name (`3.14`), which breaks on any other branch. |
+| 0014 | both | `mp_fdopen` returns NULL when `fdopen` fails, instead of a wrapper around NULL that crashed the next stdio call (numpy's `test_fromfile_failed_fdopen_closes_dup` segfaulted in `ftello`), and `mp_freopen` reopens the caller's stream. |
+| 0015 | both | `mp_embed.h` declares the Linux `stdin`, `stdout` and `stderr` as glibc's `FILE *` instead of `EFILE *`. GCC 14 and later reject the mismatch in dependencies that include it: OpenSSL 3.5.7 failed to build with GCC 15.2. |
+| 0016 | both | `Lib/pip.py` passes through the keyword arguments pip 26 added (`script_executable`). Every install failed without it. |
+| 0017 | both | `Lib/pip.py` hooks pip 26's `build_env.installer`, so build environments run this pip again. pip 26 made `build_env` a package, and plain pip can't install `mp3_14` wheels such as OpenBLAS. |
+| 0018 | both | `Lib/pip.py` keys its wheel cache by the wheel's SHA-256 as well as its name. A wheel built from an sdist has the same name as the index's prebuilt one, and installing it put the prebuilt files back. |
+| 0019 | both | Recipe commands put only this build's pip build environments on `PATH`, and build tools and dependency libraries are looked up only there. MonolithPy used every `pip-build-env-*` in the temp directory, including other builds', so meson could run a foreign `cython` that can't import its package: numpy failed with "Unknown compiler(s): cython", or now and then "Compiler cython cannot transpile programs". |
+| 0020 | 3.15 | `build.sh` and `build.mac.sh` build the stub dynamic loader. 3.15's `dynload_shlib.c` no longer compiles with dynamic loading turned off. |
+| 0021 | 3.15 | Extension modules that export a PEP 793 hook (`PyModExport_<name>`) instead of `PyInit_<name>` are linked in: `_PyImport_AppendInittabExport()` registers them, and the relink tooling finds and registers them. |
+| 0022 | 3.15 | Package recipes come from `warpforgedotco/MonolithPy-packages` at a fixed commit, which adds the `mp315-*` recipes that Nuitka's repository doesn't have. |
+| 0023 | 3.15 | pip also searches [kpython's wheel index](https://github.com/warpforgedotco/kpython-wheels), after the configured indexes, for prebuilt build tools, dependencies and packages that MonolithPy's mirror has no 3.15 wheels of. `KPYTHON_INDEX_URL` overrides it; an empty value turns it off. |
 
 ### Moving to v3.14.8
 
@@ -84,17 +100,39 @@ Decisions made when moving from v3.14.6 to v3.14.8:
 - **Tcl/Tk 8.6.15 and OpenSSL 3.5.7 on Windows:** upstream moved to Tcl/Tk 9.0.4 and OpenSSL 3.5.9. `Nuitka/MonolithPy-*-deps` has no static builds of those yet.
   - `PCbuild/tcltk.props` and `PCbuild/python.props` had merged to upstream's versions without a conflict, so they were set back by hand.
   - Upstream's other Windows changes were kept: the v145 toolset, the ARM64 compiler workaround and the clang `COMPILER` string.
-- **pip 26.2.1:** upstream's new pip, with MonolithPy's one-line `pyproject_hooks` change applied again and the wheel's `RECORD` updated to match.
-  - pip 26.2.1 passes `script_executable` to `InstallRequirement.install` and `install_wheel`. The wrappers in `Lib/pip.py` (0006) had fixed signatures and failed every install, so they now pass extra keyword arguments through.
-  - pip 26 made `build_env` a package. `Lib/pip.py`'s two build-environment hooks no longer took effect: build environments ran plain pip, which can't install `mp3_14` wheels such as OpenBLAS, and overlay prefixes went unrecorded. They now patch `build_env.installer`.
+- **pip 26.2.1:** upstream's new pip, with MonolithPy's one-line `pyproject_hooks` change applied again and the wheel's `RECORD` updated to match. `Lib/pip.py` needed 0016 and 0017 for it.
 - **`_tkinter.c`:** upstream's new Tk 9 `tkPlatDecls.h` include is inside the `STATIC_BUILD` region.
+
+### Moving to v3.15.0
+
+The 3.15 series started as a copy of the 3.14 series, merged onto v3.15.0. Decisions made in MonolithPy's patches:
+
+- **`sys.implementation.name` (0003):** 3.15 lets the build set the name with `_PY_IMPL_NAME`. Its default is now `monolithpy`, in place of MonolithPy's hard-coded name; the cache tag (`monolithpy-315`) follows from it.
+- **`BuiltinImporter` (0003):** keeps MonolithPy's `iter_modules()`. 3.15 removed `load_module()` and `_load_module_shim`, so it is gone here too.
+- **`_decimal.c` (0003):** MonolithPy's change is dropped. It made each `CONFIG_32`/`CONFIG_64` test also accept `MPD_CONFIG_*`, which the file's own mapping already does, in 3.14.8 as well.
+- **Module lists (0003):** `Modules/Setup` and `Setup.macos` add 3.15's `_math_integer`, list `_remote_debugging`'s twelve source files and link it with zstd (`-DHAVE_ZSTD`), and disable the `xxlimited_3_13` example.
+- **Frozen modules (0003, 0004):** 3.15 also freezes `linecache`; it stays unfrozen, like the other modules MonolithPy doesn't freeze. The installed test directories keep MonolithPy's removal of `test_json` and add 3.15's `test_io` and `test_lazy_import`.
+- **ABI tag (0005):** MonolithPy's `sysconfig` sets `SOABI` to the literal `mp3.14`; it is `mp3.15` here, which pip's wheel tags follow.
+- **`Lib/pip.py` and `Lib/wheel.py` (0006):** they loaded the real pip and wheel with `SourceFileLoader.load_module()`, which 3.15 removed, and now load them from a spec. MonolithPy's code ran each package's `__init__` twice; it runs once.
+- **ensurepip (0007):** 3.15 bundles the same pip 26.2.1, so the wheels are the same as in the 3.14 series. MonolithPy's `ArgumentParser(prog="python -m ensurepip")` was 3.13's line; 3.15's is kept.
+- **Windows (0008), untested:**
+  - Dependencies stay at what `Nuitka/MonolithPy-*-deps` provides, as in 3.14. sqlite 3.53.4.0 and xz 5.8.1.1 had merged into `python.props` and `Misc/externals.spdx.json` without a conflict and were set back to 3.50.4.0 and 5.2.5.
+  - `_remote_debugging` now needs `ntdll.lib`, which `python.vcxproj` links, as extensions are static libraries.
+  - 3.15's `python3t.dll` (the free-threaded stable ABI DLL) and its installer components are left out, like `python3.dll`.
+  - `build.bat` forces Release for win32 on 3.15's new PGO path as well.
+  - `pyexpat` follows 3.15 in dropping `PYEXPAT_EXPORTS`.
+  - LLVM 21 is only fetched for JIT builds, which MonolithPy doesn't make.
+  - `PC/layout/main.py` names `python315.lib` where MonolithPy named `python314.lib`.
+- **Tests (0010):** `test_posix.py` moved to `Lib/test/test_os/`.
 
 ## Installing packages
 
-The bundled pip (`Lib/pip.py`, 0006) still uses MonolithPy's services:
+The bundled pip (`Lib/pip.py`, 0006) uses MonolithPy's services:
 
-- Its default index is MonolithPy's mirror, `https://pip-mpy.ohrtech.net/main/`. It serves prebuilt static wheels, for example numpy 2.5.3 with OpenBLAS, from a Backblaze bucket.
-- Per-package build recipes come from the `master` branch of `Nuitka/MonolithPy-packages`, which isn't pinned.
+- Its default index is MonolithPy's mirror, `https://pip-mpy.ohrtech.net/main/`. It serves prebuilt static wheels for 3.14, for example numpy 2.5.3 with OpenBLAS, from a Backblaze bucket. It has no 3.15 wheels.
+- Per-package build recipes come from `Nuitka/MonolithPy-packages` (its `master` branch, not pinned) in the 3.14 series, and from `warpforgedotco/MonolithPy-packages` at a fixed commit in the 3.15 series (0022). The build tools' recipes download prebuilt releases, so on 3.15, which the mirror has no tool wheels for, they don't compile anything.
+- In the 3.15 series pip also searches kpython's own index, `https://warpforgedotco.github.io/kpython-wheels/simple/` (0023), which holds wheels built here with those recipes. Its wheels are release assets of `warpforgedotco/kpython-wheels`, published with that repository's `scripts/publish.py`.
+- There are no Linux recipes for either series. Without them, meson-python fails on the `.a` extension suffix, so numpy can't be built on Linux.
 
 A package with a C extension and no recipe is built from source, and its extension is linked in (tested with markupsafe). A Rust extension without a recipe isn't supported. hypothesis 6.170 builds a dylib, and the relink that includes it fails its startup check, so the interpreter is kept as it was but the package is left without its native module.
 

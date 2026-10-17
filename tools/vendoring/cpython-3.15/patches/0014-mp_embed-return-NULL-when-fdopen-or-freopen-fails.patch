@@ -1,0 +1,67 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Kevin Turcios <turcioskevinr@gmail.com>
+Date: Fri, 16 Oct 2026 18:35:37 -0500
+Subject: [PATCH] mp_embed: return NULL when fdopen or freopen fails
+
+mp_fdopen wrapped the NULL from a failed fdopen, so the caller's next
+stdio call dereferenced it: numpy's test_fromfile_failed_fdopen_closes_dup
+segfaulted in ftello. mp_freopen shadowed its stream argument with the
+new wrapper, so freopen never got the caller's stream. Both now return
+NULL on failure, and mp_freopen keeps the caller's wrapper.
+
+Co-authored-by: wtfyd-agent[bot] <328989958+wtfyd-agent[bot]@users.noreply.github.com>
+---
+ Embedded/mp_embed.c | 29 ++++++++++++++++++++---------
+ 1 file changed, 20 insertions(+), 9 deletions(-)
+
+diff --git a/Embedded/mp_embed.c b/Embedded/mp_embed.c
+index 1a8af72d40da26f67eed6fd80a91ecceb267c53f..6a9fc9f15f3e70d3ee2b3ce50f04797cf07ea83c 100644
+--- a/Embedded/mp_embed.c
++++ b/Embedded/mp_embed.c
+@@ -1325,16 +1325,23 @@ MP_DECL(int) mp_close(int fd) {
+ 
+ MP_DECL(EFILE*) mp_freopen(const char *filename, const char *mode, void *e) {
+   if (MP_FOREIGN_PTR) {
+-    EFILE* e = (EFILE*)calloc(1, sizeof *e);
+-    e->handle_type = EHANDLE_NATIVE;
+-    e->f = freopen(filename, mode, (FILE*)e);
+-    return e;
++    FILE* f = freopen(filename, mode, (FILE*)e);
++    if (f == NULL)
++      return NULL;
++
++    EFILE* ne = (EFILE*)calloc(1, sizeof *ne);
++    ne->handle_type = EHANDLE_NATIVE;
++    ne->f = f;
++    return ne;
+   }
+   if (((EFILE*)e)->handle_type == EHANDLE_NATIVE) {
+-    EFILE* e = (EFILE*)calloc(1, sizeof *e);
+-    e->handle_type = EHANDLE_NATIVE;
+-    e->f = freopen(filename, mode, ((EFILE*)e)->f);
+-    return e;
++    // freopen reuses the stream, so the wrapper stays the caller's.
++    FILE* f = freopen(filename, mode, ((EFILE*)e)->f);
++    if (f == NULL)
++      return NULL;
++
++    ((EFILE*)e)->f = f;
++    return (EFILE*)e;
+   }
+ 
+   return NULL;
+@@ -2042,9 +2049,13 @@ MP_DECL(EFILE*) mp_fdopen(int fd, const char *mode) {
+   }
+ 
+   // If this is not a virtual fd, fallback.
++  FILE* f = fdopen(fd, mode);
++  if (f == NULL)
++    return NULL;
++
+   EFILE* e = (EFILE*)calloc(1, sizeof *e);
+   e->handle_type = EHANDLE_NATIVE;
+-  e->f = fdopen(fd, mode);
++  e->f = f;
+   return e;
+ }
+ 
