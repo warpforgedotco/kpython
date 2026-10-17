@@ -1,0 +1,48 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Kevin Turcios <turcioskevinr@gmail.com>
+Date: Fri, 16 Oct 2026 20:46:59 -0500
+Subject: [PATCH] Lib/pip.py: don't require the clang build tool on Linux
+
+Every recipe build required mpy-tool-clang. Linux recipes build with
+the system compiler, nothing in __mp__'s Linux code calls clang, and
+there is no clang tool recipe for Linux, so every recipe build there
+failed at "No matching distribution found for mpy-tool-clang".
+
+Co-authored-by: wtfyd-agent[bot] <328989958+wtfyd-agent[bot]@users.noreply.github.com>
+---
+ Lib/pip.py | 8 ++++++--
+ 1 file changed, 6 insertions(+), 2 deletions(-)
+
+diff --git a/Lib/pip.py b/Lib/pip.py
+index c59311915ac87f46b786dacbe1fc6b36d6d5861d..11d0ab1f98d95dfebf4b57f8a4998dbe1d543084 100644
+--- a/Lib/pip.py
++++ b/Lib/pip.py
+@@ -29,6 +29,10 @@
+ import ensurepip
+ builtin_packages = ensurepip._get_packages()
+ 
++# Recipe builds get the clang build tool on macOS and Windows. On Linux they
++# use the system compiler, and there is no clang tool to install.
++_RECIPES_USE_CLANG_TOOL = platform.system() != "Linux"
++
+ 
+ # Use our own pypi proxy at the default to prefer our wheels.
+ import pip._internal.models.index
+@@ -103,7 +107,7 @@ def our_load_pyproject_toml(pyproject_toml, setup_py, req_name):
+             if 'build_tools' in package_data['script_metadata']:
+                 requires += [f"mpy-tool-{x}" for x in package_data['script_metadata']['build_tools']]
+             package_name_bare = re.split(r'[\[><=!~ ]', req_name, maxsplit=1)[0]
+-            if "mpy-tool-clang" not in requires and package_name_bare != "mpy-tool-clang":
++            if _RECIPES_USE_CLANG_TOOL and "mpy-tool-clang" not in requires and package_name_bare != "mpy-tool-clang":
+                 requires.append("mpy-tool-clang")
+             return pip._internal.pyproject.BuildSystemDetails(
+                 requires, "__mp__.metabuild:managed_build", [], [os.path.dirname(__file__), real_pip_dir])
+@@ -145,7 +149,7 @@ def SourceDistribution_get_build_requires_wheel(self):
+             requires += [f"mpy-dep-{x}" for x in our_source['script_metadata']['dependencies']]
+         if 'build_tools' in our_source['script_metadata']:
+             requires += [f"mpy-tool-{x}" for x in our_source['script_metadata']['build_tools']]
+-        if "mpy-tool-clang" not in requires and self.req.name != "mpy-tool-clang":
++        if _RECIPES_USE_CLANG_TOOL and "mpy-tool-clang" not in requires and self.req.name != "mpy-tool-clang":
+             requires.append("mpy-tool-clang")
+         return requires
+ 

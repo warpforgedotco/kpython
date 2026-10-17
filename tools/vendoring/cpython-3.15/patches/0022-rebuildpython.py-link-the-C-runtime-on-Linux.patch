@@ -1,0 +1,33 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Kevin Turcios <turcioskevinr@gmail.com>
+Date: Fri, 16 Oct 2026 21:13:39 -0500
+Subject: [PATCH] rebuildpython.py: link the C++ runtime on Linux
+
+On Linux the relink linked with gcc and no C++ runtime, so installing a
+package with C++ code failed: numpy's relink stopped at undefined
+references to std::runtime_error from pocketfft. Link libstdc++
+statically, with -static-libgcc for its unwinder, so the interpreter
+still needs no shared library beyond libc and libm. macOS already adds
+-lstdc++.
+
+Co-authored-by: wtfyd-agent[bot] <328989958+wtfyd-agent[bot]@users.noreply.github.com>
+---
+ Lib/rebuildpython.py | 5 ++++-
+ 1 file changed, 4 insertions(+), 1 deletion(-)
+
+diff --git a/Lib/rebuildpython.py b/Lib/rebuildpython.py
+index d00bc7892650a1046b87d8ebdae0f1fc922900e4..be6fb62b207a026f813c848eff8046118b24f161 100644
+--- a/Lib/rebuildpython.py
++++ b/Lib/rebuildpython.py
+@@ -720,7 +720,10 @@ def _identity(p):
+                               "-ffat-lto-objects",
+                               "-flto-partition=none",
+                           ],
+-            extra_postargs=["-l:libsqlite3.a"]
++            # Packages with C++ code, such as numpy, need its runtime. Link it
++            # statically, with libgcc's unwinder, so that the interpreter still
++            # needs no shared library beyond libc and libm.
++            extra_postargs=["-l:libsqlite3.a", "-l:libstdc++.a", "-lm", "-static-libgcc"]
+         )
+ 
+         if 'Interpreter OK' not in __mp__.run_with_output(os.path.join(build_dir, "python"), "-c",

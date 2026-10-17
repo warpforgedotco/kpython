@@ -1,0 +1,34 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Kevin Turcios <turcioskevinr@gmail.com>
+Date: Fri, 16 Oct 2026 19:53:59 -0500
+Subject: [PATCH] Lib/__mp__/packaging.py: take recipes from WarpForge's fork
+
+Recipes came from the master branch of Nuitka/MonolithPy-packages,
+which has none for Linux or Python 3.15, and changed whenever it did.
+Fetch them from warpforgedotco/MonolithPy-packages, which adds those
+and fixes numpy's macOS recipes, at a fixed commit.
+
+Co-authored-by: wtfyd-agent[bot] <328989958+wtfyd-agent[bot]@users.noreply.github.com>
+---
+ Lib/__mp__/packaging.py | 6 +++++-
+ 1 file changed, 5 insertions(+), 1 deletion(-)
+
+diff --git a/Lib/__mp__/packaging.py b/Lib/__mp__/packaging.py
+index 5fd25d3d7db418f27b5f1df036fecccd545f8c66..132738b1f262c032ccef8ea4e48fb501cd88d328 100644
+--- a/Lib/__mp__/packaging.py
++++ b/Lib/__mp__/packaging.py
+@@ -6,9 +6,13 @@
+ 
+ import __mp__
+ 
++# WarpForge's fork of Nuitka/MonolithPy-packages, which adds recipes for
++# Linux and Python 3.15 and fixes numpy's on macOS. Pinned to a commit, so a
++# recipe changes only when kpython moves the pin.
+ PACKAGE_BASE_URL = os.environ.get(
+     "MONOLITHPY_PACKAGE_URL",
+-    "https://raw.githubusercontent.com/Nuitka/MonolithPy-packages/master",
++    "https://raw.githubusercontent.com/warpforgedotco/MonolithPy-packages/"
++    "bfbd38a2428624b4f543702a16e17058e878c754",
+ )
+ 
+ 

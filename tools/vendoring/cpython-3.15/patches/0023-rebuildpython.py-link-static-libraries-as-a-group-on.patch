@@ -1,0 +1,51 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Kevin Turcios <turcioskevinr@gmail.com>
+Date: Fri, 16 Oct 2026 21:13:39 -0500
+Subject: [PATCH] rebuildpython.py: link static libraries as a group on Linux
+
+GNU ld resolves a static library only against what precedes it, and
+the relink's ordering heuristic can still get it wrong: with numpy's
+libraries added, libssl came before the libcrypto it needs and libxcb
+before libXau, and the link failed on OSSL_STORE_open and
+XauDisposeAuth. Pass the libraries inside --start-group/--end-group,
+so ld rescans them until every reference it can resolve is resolved.
+
+Co-authored-by: wtfyd-agent[bot] <328989958+wtfyd-agent[bot]@users.noreply.github.com>
+---
+ Lib/rebuildpython.py | 12 ++++++++++--
+ 1 file changed, 10 insertions(+), 2 deletions(-)
+
+diff --git a/Lib/rebuildpython.py b/Lib/rebuildpython.py
+index be6fb62b207a026f813c848eff8046118b24f161..1029591336da550a3925eff16b1d4fb0f12d49bf 100644
+--- a/Lib/rebuildpython.py
++++ b/Lib/rebuildpython.py
+@@ -707,11 +707,19 @@ def _identity(p):
+         for lib in remaining_libs:
+             ordered_link_libs.append(lib)
+ 
++        # GNU ld resolves a static library only against what precedes it, and
++        # the order above can still miss: with numpy's libraries linked in,
++        # libssl came before the libcrypto it needs. Inside a group, ld
++        # rescans the libraries until no reference is left to resolve.
++        group_args = ["-Wl,--start-group"]
++        for lib in ordered_link_libs:
++            group_args.append(lib if os.path.dirname(lib) else "-l" + lib)
++        group_args.append("-Wl,--end-group")
++
+         compiler.link_executable(
+             objects=[os.path.join(sysconfig.get_config_var("prefix"), "python.o")],
+             output_progname="python",
+             output_dir=build_dir,
+-            libraries=ordered_link_libs,
+             library_dirs=library_dirs,
+             extra_preargs=sysconfig.get_config_var("LDFLAGS").split()
+                           + [
+@@ -723,7 +731,7 @@ def _identity(p):
+             # Packages with C++ code, such as numpy, need its runtime. Link it
+             # statically, with libgcc's unwinder, so that the interpreter still
+             # needs no shared library beyond libc and libm.
+-            extra_postargs=["-l:libsqlite3.a", "-l:libstdc++.a", "-lm", "-static-libgcc"]
++            extra_postargs=group_args + ["-l:libsqlite3.a", "-l:libstdc++.a", "-lm", "-static-libgcc"]
+         )
+ 
+         if 'Interpreter OK' not in __mp__.run_with_output(os.path.join(build_dir, "python"), "-c",

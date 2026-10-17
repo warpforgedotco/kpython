@@ -143,7 +143,7 @@ index 87d316c2d26a083dabef5427fd3f0b4ec9a3c798..f826ce914a4ad276ee2d485081633c04
                          ("pybind11" in sym_name and '@' not in sym_name and '?' not in sym_name)) and
                              not (' u ' in line.lower() or line.lower().startswith('u '))) or "f2pyinittypes" in sym_name:
 diff --git a/Lib/rebuildpython.py b/Lib/rebuildpython.py
-index d00bc7892650a1046b87d8ebdae0f1fc922900e4..9abe275f9a3318b270c05e57a39db52bb03ef01a 100644
+index 1029591336da550a3925eff16b1d4fb0f12d49bf..b49135db7c852b09c915dd601a4705826c8ae245 100644
 --- a/Lib/rebuildpython.py
 +++ b/Lib/rebuildpython.py
 @@ -58,7 +58,8 @@ def getPythonInitFunctions(compiler, filename):

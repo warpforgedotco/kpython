@@ -17,10 +17,10 @@ Co-authored-by: wtfyd-agent[bot] <328989958+wtfyd-agent[bot]@users.noreply.githu
  1 file changed, 18 insertions(+)
 
 diff --git a/Lib/pip.py b/Lib/pip.py
-index 1f8857ca21f12d92e3203a6461575bee402b64f1..22704a45c3a605447db846be07132ba0c7ce79a3 100644
+index 930fa9a9a1d6871c0beaf4e6bc4d23eb818ca07e..74a2f2d4e769a30c3b63a1039a0ec3e739ddff8d 100644
 --- a/Lib/pip.py
 +++ b/Lib/pip.py
-@@ -39,6 +39,24 @@
+@@ -43,6 +43,24 @@
  pip._internal.models.index.PyPI = pip._internal.models.index.PackageIndex(
      "https://pip-mpy.ohrtech.net/main/", file_storage_domain="assets-mpy.ohrtech.net")
  
