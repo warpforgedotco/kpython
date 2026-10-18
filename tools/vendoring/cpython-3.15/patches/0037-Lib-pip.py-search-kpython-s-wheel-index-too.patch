@@ -5,27 +5,29 @@ Subject: [PATCH] Lib/pip.py: search kpython's wheel index too
 
 MonolithPy's mirror has no wheels for Python 3.15, so pip built every
 build tool, static dependency and package from its recipe, including
-repackaging a 760 MB LLVM download into the clang tool wheel.
-warpforgedotco/kpython-wheels publishes kpython's builds of them as a
-PEP 503 index. pip now searches it after the configured indexes,
-unless --no-index; KPYTHON_INDEX_URL overrides it, and an empty value
-turns it off.
+repackaging a 760 MB LLVM download into the clang tool wheel. For 3.14
+it has wheels, but its macOS numpy doesn't link BLAS into matmul, which
+ran 60 times slower. warpforgedotco/kpython-wheels publishes kpython's
+builds as a PEP 503 index. pip now searches it after the configured
+indexes, unless --no-index; KPYTHON_INDEX_URL overrides it, and an empty
+value turns it off.
 
 Co-authored-by: wtfyd-agent[bot] <328989958+wtfyd-agent[bot]@users.noreply.github.com>
 ---
- Lib/pip.py | 18 ++++++++++++++++++
- 1 file changed, 18 insertions(+)
+ Lib/pip.py | 19 +++++++++++++++++++
+ 1 file changed, 19 insertions(+)
 
 diff --git a/Lib/pip.py b/Lib/pip.py
-index 269c7b968104e399fb3def028e9a9f84af08a1d1..ebdcc99f3c3a11a11501de757a23bb9d7f1620f9 100644
+index 269c7b968104e399fb3def028e9a9f84af08a1d1..fb800a0e326e5d73c9e4cecb5fb9291d5c1dfb8a 100644
 --- a/Lib/pip.py
 +++ b/Lib/pip.py
-@@ -43,6 +43,24 @@
+@@ -43,6 +43,25 @@
  pip._internal.models.index.PyPI = pip._internal.models.index.PackageIndex(
      "https://pip-mpy.ohrtech.net/main/", file_storage_domain="assets-mpy.ohrtech.net")
  
-+# kpython's own wheels: build tools, static dependencies and packages for the
-+# Python series MonolithPy's mirror has no wheels for. Searched after the
++# kpython's own wheels: build tools, static dependencies and packages that
++# MonolithPy's mirror has none of (anything for 3.15) or broken builds of
++# (numpy for 3.14 doesn't link BLAS into matmul). Searched after the
 +# configured indexes, unless --no-index; KPYTHON_INDEX_URL="" turns it off.
 +KPYTHON_INDEX_URL = os.environ.get(
 +    "KPYTHON_INDEX_URL", "https://warpforgedotco.github.io/kpython-wheels/simple/")
