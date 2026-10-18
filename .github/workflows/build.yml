@@ -32,7 +32,8 @@ jobs:
         series: ["3.14", "3.15"]
     env:
       SERIES: ${{ matrix.series }}
-      INSTALL: ${{ github.workspace }}/build/install-${{ matrix.series }}
+      # Not INSTALL: autoconf's configure takes that as the install program.
+      KPYTHON_PREFIX: ${{ github.workspace }}/build/install-${{ matrix.series }}
       # The build scripts install meson and friends with pip --user.
       PYTHONUSERBASE: ${{ github.workspace }}/build/pyuser
     steps:
@@ -43,17 +44,17 @@ jobs:
         run: sudo apt-get update -qq && sudo apt-get install -y -qq gfortran gperf ninja-build autoconf automake libtool libtool-bin
 
       - name: Build
-        run: uv run scripts/vendor_cpython.py build --series "$SERIES" -- "$INSTALL"
+        run: uv run scripts/vendor_cpython.py build --series "$SERIES" -- "$KPYTHON_PREFIX"
 
       - name: Smoke test
         run: |
-          python="$INSTALL/bin/python$SERIES"
+          python="$KPYTHON_PREFIX/bin/python$SERIES"
           "$python" -c "import sys, sysconfig; print(sys.version, sys.implementation.name, sysconfig.get_config_var('SOABI'), len(sys.builtin_module_names))"
           "$python" "build/$SERIES/cpython/tests/python_smoke.py"
 
       - name: Links only system libraries
         run: |
-          python="$INSTALL/bin/python$SERIES"
+          python="$KPYTHON_PREFIX/bin/python$SERIES"
           if [ "$RUNNER_OS" = macOS ]; then
             extra=$(otool -L "$python" | tail -n +2 | grep -v -e /System/ -e /usr/lib/ || true)
           else
@@ -67,13 +68,13 @@ jobs:
 
       - name: Install a C extension from source
         run: |
-          python="$INSTALL/bin/python$SERIES"
+          python="$KPYTHON_PREFIX/bin/python$SERIES"
           "$python" -m pip install --no-binary markupsafe markupsafe
           "$python" -c "import sys, markupsafe; assert 'markupsafe._speedups' in sys.builtin_module_names; print(markupsafe.escape('<a>'))"
 
       - name: Install numpy
         run: |
-          python="$INSTALL/bin/python$SERIES"
+          python="$KPYTHON_PREFIX/bin/python$SERIES"
           "$python" -m pip install numpy
           "$python" -c "
           import numpy as np
