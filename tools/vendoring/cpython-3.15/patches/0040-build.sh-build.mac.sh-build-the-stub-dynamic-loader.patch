@@ -32,10 +32,10 @@ index 3a43c0a7140bc23bfae36b67f1f3272684e1f8b2..51e799e337f969a40f638bb2f511edc3
    --with-system-expat --with-system-libmpdec \
    CC="$CC" \
 diff --git a/build.sh b/build.sh
-index b6d7495cfb057c2388d13bbcf0f6c58e86148257..8ecb5b42836a6f57ac3049d2d876f0a322aa4fc9 100755
+index f99ef7dba0d8667ab5e77f018d3564877b24804e..ba89bae7054244071f7df9ad27b6b656362d129c 100755
 --- a/build.sh
 +++ b/build.sh
-@@ -567,7 +567,9 @@ export "CXXFLAGS=-I${PREFIX}/include -fPIC -flto -fuse-linker-plugin -fno-fat-lt
+@@ -569,7 +569,9 @@ export "CXXFLAGS=-I${PREFIX}/include -fPIC -flto -fuse-linker-plugin -fno-fat-lt
  export "CPPFLAGS=-I${PREFIX}/include"
  
  # The UCS4 has best compatibility with wheels on PyPI it seems.

@@ -1,0 +1,32 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Kevin Turcios <turcioskevinr@gmail.com>
+Date: Sun, 18 Oct 2026 12:30:23 -0500
+Subject: [PATCH] build.sh: link libpthread for mp_embed
+
+mp_embed uses pthread_once and pthread mutexes. Before 2.34 glibc keeps
+those in libpthread, not libc, so on an older glibc (manylinux_2_28's 2.28)
+nothing linked against mp_embed links, starting with configure's own test
+programs. On newer glibc libpthread is an empty stub.
+
+Co-authored-by: wtfyd-agent[bot] <328989958+wtfyd-agent[bot]@users.noreply.github.com>
+---
+ build.sh | 6 ++++--
+ 1 file changed, 4 insertions(+), 2 deletions(-)
+
+diff --git a/build.sh b/build.sh
+index b6d7495cfb057c2388d13bbcf0f6c58e86148257..f99ef7dba0d8667ab5e77f018d3564877b24804e 100755
+--- a/build.sh
++++ b/build.sh
+@@ -40,8 +40,10 @@ export "CPPFLAGS=-I${PREFIX}/include -I${PYTHON_BASE}/Include"
+ # .c file gets linked and its fopen calls (now renamed to __wrap_fopen)
+ # are unresolved and the test fails with "cannot run C compiled programs".
+ # Force the wrap symbols to be considered as referenced via -u.
+-export "LDFLAGS=-L${PREFIX}/lib -Wl,-u,__wrap_fopen,-u,__wrap_fclose,-u,__wrap_read,-u,__wrap_lseek,-u,__wrap_fstat,-u,__wrap_close -lmp_embed -l:libzstd.a -lm -flto=auto -fuse-linker-plugin -fno-fat-lto-objects -Wl,--wrap=fopen,--wrap=fopen64,--wrap=fclose,--wrap=read,--wrap=lseek,--wrap=lseek64,--wrap=fstat,--wrap=fstat64,--wrap=close"
+-export "CCexe_LDFLAGS=-L${PREFIX}/lib -Wl,-u,__wrap_fopen,-u,__wrap_fclose,-u,__wrap_read,-u,__wrap_lseek,-u,__wrap_fstat,-u,__wrap_close -lmp_embed -l:libzstd.a -I${PYTHON_BASE}/Include -Wl,--wrap=fopen,--wrap=fopen64,--wrap=fclose,--wrap=read,--wrap=lseek,--wrap=lseek64,--wrap=fstat,--wrap=fstat64,--wrap=close"
++# mp_embed uses pthread_once and pthread mutexes, which glibc before 2.34
++# keeps in libpthread rather than libc.
++export "LDFLAGS=-L${PREFIX}/lib -Wl,-u,__wrap_fopen,-u,__wrap_fclose,-u,__wrap_read,-u,__wrap_lseek,-u,__wrap_fstat,-u,__wrap_close -lmp_embed -l:libzstd.a -lm -lpthread -flto=auto -fuse-linker-plugin -fno-fat-lto-objects -Wl,--wrap=fopen,--wrap=fopen64,--wrap=fclose,--wrap=read,--wrap=lseek,--wrap=lseek64,--wrap=fstat,--wrap=fstat64,--wrap=close"
++export "CCexe_LDFLAGS=-L${PREFIX}/lib -Wl,-u,__wrap_fopen,-u,__wrap_fclose,-u,__wrap_read,-u,__wrap_lseek,-u,__wrap_fstat,-u,__wrap_close -lmp_embed -l:libzstd.a -lpthread -I${PYTHON_BASE}/Include -Wl,--wrap=fopen,--wrap=fopen64,--wrap=fclose,--wrap=read,--wrap=lseek,--wrap=lseek64,--wrap=fstat,--wrap=fstat64,--wrap=close"
+ export "PKG_CONFIG_PATH=${PREFIX}/lib/pkgconfig:${PREFIX}/share/pkgconfig"
+ 
+ 
