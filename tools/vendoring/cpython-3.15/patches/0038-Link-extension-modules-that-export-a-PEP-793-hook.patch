@@ -48,7 +48,7 @@ index 149a20af8b9cbb2103de05d70414fcfbfa17631c..ae1ba9954310784b33509312ccbfd429
  // extension modules directly from a spec and init function,
  // without needing to go through inittab
 diff --git a/Lib/__mp__/common.py b/Lib/__mp__/common.py
-index b7d68a87a64896fa2664e73ffeb6bba4623b041a..a8579f6bf881d81c5b31f9eaec74d02f2347625e 100644
+index 7e22bd5554078f33038f19455a2d84096ccd8f0e..e94d9ec13a8aaed98bb0d3e19fbf23681b80bbe2 100644
 --- a/Lib/__mp__/common.py
 +++ b/Lib/__mp__/common.py
 @@ -11,6 +11,13 @@
@@ -65,7 +65,7 @@ index b7d68a87a64896fa2664e73ffeb6bba4623b041a..a8579f6bf881d81c5b31f9eaec74d02f
  from email import message_from_bytes
  from email.message import Message
  
-@@ -935,7 +942,7 @@ def extract_library(lib_path):
+@@ -943,7 +950,7 @@ def extract_library(lib_path):
                          except ValueError:
                              continue
  

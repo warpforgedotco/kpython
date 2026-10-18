@@ -1,0 +1,38 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Kevin Turcios <turcioskevinr@gmail.com>
+Date: Sun, 18 Oct 2026 07:26:44 -0500
+Subject: [PATCH] __mp__: tag macOS wheels with the deployment target
+
+get_wheel_tag() took the first of packaging's sys_tags(), whose macOS
+version is the running system's, so the dependency and build tool
+wheels built on macOS 26 were tagged macosx_26_0 and older macOS could
+not install them. What they hold targets the deployment target, macOS
+11.0 on arm64, as do the interpreter and its libraries: tag them with
+sysconfig.get_platform() instead, as setuptools does.
+
+Co-authored-by: wtfyd-agent[bot] <328989958+wtfyd-agent[bot]@users.noreply.github.com>
+---
+ Lib/__mp__/common.py | 10 +++++++++-
+ 1 file changed, 9 insertions(+), 1 deletion(-)
+
+diff --git a/Lib/__mp__/common.py b/Lib/__mp__/common.py
+index b7d68a87a64896fa2664e73ffeb6bba4623b041a..7e22bd5554078f33038f19455a2d84096ccd8f0e 100644
+--- a/Lib/__mp__/common.py
++++ b/Lib/__mp__/common.py
+@@ -325,7 +325,15 @@ def run_with_output(*args, **kwargs):
+ 
+ def get_wheel_tag():
+     import packaging.tags
+-    return str(next(packaging.tags.sys_tags()))
++    tag = next(packaging.tags.sys_tags())
++    if sys.platform == "darwin":
++        # sys_tags() starts with the running macOS (macosx_26_0), but what
++        # we build targets the deployment target, as get_platform() says
++        # (macosx-11.0-arm64); name wheels for that, or older macOS can't
++        # install them.
++        platform = sysconfig.get_platform().replace("-", "_").replace(".", "_")
++        return f"{tag.interpreter}-{tag.abi}-{platform}"
++    return str(tag)
+ 
+ 
+ def get_wheel_name(pkg, version):
