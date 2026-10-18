@@ -92,9 +92,10 @@ On v3.14.6, 0001 to 0011 reproduce MonolithPy `66fb6eff` exactly, except for:
 | 0021 | both | Recipe builds don't require the clang build tool on Linux, where they use the system compiler and nothing calls clang. Every recipe build there failed for want of a clang tool recipe. |
 | 0022 | both | On Linux the relink links the C++ runtime, statically with `-static-libgcc`, so packages with C++ code such as numpy link and the interpreter still needs only libc and libm. macOS already linked it. |
 | 0023 | both | On Linux the relink passes the static libraries inside `--start-group`/`--end-group`. Its ordering heuristic put `libssl` before `libcrypto` once numpy's libraries were added. |
-| 0024 | 3.15 | `build.sh` and `build.mac.sh` build the stub dynamic loader. 3.15's `dynload_shlib.c` no longer compiles with dynamic loading turned off. |
-| 0025 | 3.15 | Extension modules that export a PEP 793 hook (`PyModExport_<name>`) instead of `PyInit_<name>` are linked in: `_PyImport_AppendInittabExport()` registers them, and the relink tooling finds and registers them. |
-| 0026 | 3.15 | pip also searches [kpython's wheel index](https://github.com/warpforgedotco/kpython-wheels), after the configured indexes, for prebuilt build tools, dependencies and packages that MonolithPy's mirror has no 3.15 wheels of. `KPYTHON_INDEX_URL` overrides it; an empty value turns it off. |
+| 0024 | both | An install whose relink fails is undone: the packages just installed are uninstalled and the versions they replaced restored. Otherwise the package stayed installed without being linked in, and its library broke every later relink. |
+| 0025 | 3.15 | `build.sh` and `build.mac.sh` build the stub dynamic loader. 3.15's `dynload_shlib.c` no longer compiles with dynamic loading turned off. |
+| 0026 | 3.15 | Extension modules that export a PEP 793 hook (`PyModExport_<name>`) instead of `PyInit_<name>` are linked in: `_PyImport_AppendInittabExport()` registers them, and the relink tooling finds and registers them. |
+| 0027 | 3.15 | pip also searches [kpython's wheel index](https://github.com/warpforgedotco/kpython-wheels), after the configured indexes, for prebuilt build tools, dependencies and packages that MonolithPy's mirror has no 3.15 wheels of. `KPYTHON_INDEX_URL` overrides it; an empty value turns it off. |
 
 ### Moving to v3.14.8
 
@@ -134,11 +135,11 @@ The bundled pip (`Lib/pip.py`, 0006) uses MonolithPy's services:
 
 - Its default index is MonolithPy's mirror, `https://pip-mpy.ohrtech.net/main/`. It serves prebuilt static wheels for 3.14, for example numpy 2.5.3 with OpenBLAS, from a Backblaze bucket. It has no 3.15 wheels.
 - Per-package build recipes come from `warpforgedotco/MonolithPy-packages` at a fixed commit (0020), a fork of `Nuitka/MonolithPy-packages` with recipes for Linux and for 3.15. The build tools' recipes download prebuilt releases, so on 3.15, which the mirror has no tool wheels for, they don't compile anything.
-- In the 3.15 series pip also searches kpython's own index, `https://warpforgedotco.github.io/kpython-wheels/simple/` (0026), which holds wheels built here with those recipes. Its wheels are release assets of `warpforgedotco/kpython-wheels`, published with that repository's `scripts/publish.py`.
+- In the 3.15 series pip also searches kpython's own index, `https://warpforgedotco.github.io/kpython-wheels/simple/` (0027), which holds wheels built here with those recipes. Its wheels are release assets of `warpforgedotco/kpython-wheels`, published with that repository's `scripts/publish.py`.
 - On Linux, the recipes cover numpy: meson, meson-python, cmake, ninja and OpenBLAS (with LAPACK from its C translation, so no Fortran). numpy is built without SVML, its AVX-512 math in assembly, which the static build doesn't carry. Packages without a recipe that build with meson-python fail, as stock meson-python rejects the `.a` extension suffix.
 - The index's Linux wheels were built on Ubuntu 26.04 and are tagged `manylinux_2_43`, so pip installs them only where glibc is 2.43 or newer.
 - On Linux the relink runs LTO as one partition and takes several minutes once numpy is in.
-- If a relink fails, the package that caused it stays installed, and every later install fails at its own relink until it is uninstalled.
+- If a relink fails, the install is undone (0024): the new packages are uninstalled, the versions they replaced come back, and the interpreter is unchanged.
 
 A package with a C extension and no recipe is built from source, and its extension is linked in (tested with markupsafe). A Rust extension without a recipe isn't supported. hypothesis 6.170 builds a dylib, and the relink that includes it fails its startup check, so the interpreter is kept as it was but the package is left without its native module.
 

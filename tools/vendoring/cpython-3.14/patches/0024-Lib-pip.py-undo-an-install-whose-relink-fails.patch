@@ -1,0 +1,86 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Kevin Turcios <turcioskevinr@gmail.com>
+Date: Sat, 17 Oct 2026 08:08:33 -0500
+Subject: [PATCH] Lib/pip.py: undo an install whose relink fails
+
+pip installed a package's files, then relinked the interpreter with
+every static library in site-packages. When the relink failed, the old
+interpreter stayed, but so did the package: it looked installed without
+being linked in, and every later relink failed on its library, whatever
+was being installed. A numpy built with SVML symbols the relink couldn't
+resolve blocked every install after it until it was uninstalled by hand.
+
+Make the relink part of the install. pip's commits of the uninstalls of
+replaced versions are held until it has worked; when it fails, the
+packages just installed are uninstalled, the versions they replaced are
+restored, and the error is raised.
+
+Co-authored-by: wtfyd-agent[bot] <328989958+wtfyd-agent[bot]@users.noreply.github.com>
+---
+ Lib/pip.py | 52 ++++++++++++++++++++++++++++++++++++++++++++++++++--
+ 1 file changed, 50 insertions(+), 2 deletions(-)
+
+diff --git a/Lib/pip.py b/Lib/pip.py
+index 11d0ab1f98d95dfebf4b57f8a4998dbe1d543084..d3a7d6aef5b9089d7f6f73223e53c34415c4edcf 100644
+--- a/Lib/pip.py
++++ b/Lib/pip.py
+@@ -281,9 +281,57 @@ def install(
+ orig_install_given_reqs = _req_mod.install_given_reqs
+ 
+ 
++def _remove_installed(requirements, bound):
++    """Uninstall what install_given_reqs just installed for ``requirements``."""
++    from pip._internal.locations import get_scheme
++    from pip._internal.metadata import get_environment
++    from pip._internal.req.req_uninstall import UninstallPathSet
++
++    for requirement in requirements:
++        if not requirement.install_succeeded:
++            continue
++        scheme = get_scheme(requirement.name, user=bound["use_user_site"], home=bound["home"],
++                            root=bound["root"], isolated=requirement.isolated, prefix=bound["prefix"])
++        dist = get_environment([scheme.purelib, scheme.platlib]).get_distribution(requirement.name)
++        if dist is not None:
++            pathset = UninstallPathSet.from_dist(dist)
++            pathset.remove(auto_confirm=True)
++            pathset.commit()
++
++
+ def _install_given_reqs_then_rebuild(*args, **kwargs):
+-    result = orig_install_given_reqs(*args, **kwargs)
+-    rebuildpython.run_rebuild()
++    # The relink is part of the install: when it fails, the packages just
++    # installed come out again and the versions they replaced come back, so
++    # their libraries don't break every later relink. pip commits each
++    # replaced version's uninstall as soon as its replacement is installed;
++    # hold those commits until the relink has worked.
++    import inspect
++    from pip._internal.req.req_uninstall import UninstallPathSet
++
++    bound = inspect.signature(orig_install_given_reqs).bind(*args, **kwargs).arguments
++    held = []
++    orig_commit = UninstallPathSet.commit
++    UninstallPathSet.commit = lambda pathset: held.append(pathset)
++    try:
++        result = orig_install_given_reqs(*args, **kwargs)
++    except BaseException:
++        for pathset in held:
++            orig_commit(pathset)
++        raise
++    finally:
++        UninstallPathSet.commit = orig_commit
++
++    try:
++        rebuildpython.run_rebuild()
++    except BaseException:
++        names = ", ".join(requirement.name for requirement in bound["requirements"])
++        sys.stderr.write(f"Relinking the interpreter failed; uninstalling {names} again.\n")
++        _remove_installed(bound["requirements"], bound)
++        for pathset in held:
++            pathset.rollback()
++        raise
++    for pathset in held:
++        orig_commit(pathset)
+     return result
+ 
+ 

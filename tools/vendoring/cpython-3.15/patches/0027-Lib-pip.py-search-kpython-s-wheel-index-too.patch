@@ -17,7 +17,7 @@ Co-authored-by: wtfyd-agent[bot] <328989958+wtfyd-agent[bot]@users.noreply.githu
  1 file changed, 18 insertions(+)
 
 diff --git a/Lib/pip.py b/Lib/pip.py
-index 930fa9a9a1d6871c0beaf4e6bc4d23eb818ca07e..74a2f2d4e769a30c3b63a1039a0ec3e739ddff8d 100644
+index 269c7b968104e399fb3def028e9a9f84af08a1d1..ebdcc99f3c3a11a11501de757a23bb9d7f1620f9 100644
 --- a/Lib/pip.py
 +++ b/Lib/pip.py
 @@ -43,6 +43,24 @@
