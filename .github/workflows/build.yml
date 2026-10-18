@@ -83,9 +83,10 @@ jobs:
       - name: Install numpy
         run: |
           python="$KPYTHON_PREFIX/bin/python$SERIES"
-          if [ "$RUNNER_OS" = Linux ] && [ "$SERIES" = 3.14 ]; then
-            # Neither MonolithPy's mirror nor kpython's index has a Linux numpy
-            # for 3.14, so build it with its recipe from PyPI's sdist.
+          if [ "$SERIES" = 3.14 ]; then
+            # MonolithPy's mirror has no Linux numpy for 3.14, and its macOS one
+            # doesn't link BLAS into matmul (the check below fails); build it
+            # with kpython's recipe from PyPI's sdist instead.
             "$python" -m pip install --no-binary numpy --index-url https://pypi.org/simple/ \
               --extra-index-url https://pip-mpy.ohrtech.net/main/simple/ numpy
           else
