@@ -40,6 +40,12 @@ jobs:
       PYTHONUSERBASE: ${{ github.workspace }}/build/pyuser
     steps:
       - uses: actions/checkout@v4
+      # The build scripts pip-install meson, ninja and zstandard with the
+      # host's python3. macos-26's is Homebrew's 3.15, for which zstandard has
+      # no wheel, and building it picked up the build's flags and failed.
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
       - uses: astral-sh/setup-uv@v6
       - name: Install the Linux toolchain
         if: runner.os == 'Linux'
@@ -77,7 +83,14 @@ jobs:
       - name: Install numpy
         run: |
           python="$KPYTHON_PREFIX/bin/python$SERIES"
-          "$python" -m pip install numpy
+          if [ "$RUNNER_OS" = Linux ] && [ "$SERIES" = 3.14 ]; then
+            # Neither MonolithPy's mirror nor kpython's index has a Linux numpy
+            # for 3.14, so build it with its recipe from PyPI's sdist.
+            "$python" -m pip install --no-binary numpy --index-url https://pypi.org/simple/ \
+              --extra-index-url https://pip-mpy.ohrtech.net/main/simple/ numpy
+          else
+            "$python" -m pip install numpy
+          fi
           "$python" -c "
           import numpy as np
           deps = np.show_config(mode='dicts')['Build Dependencies']
