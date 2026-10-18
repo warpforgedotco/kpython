@@ -1,0 +1,69 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Kevin Turcios <turcioskevinr@gmail.com>
+Date: Sun, 18 Oct 2026 01:00:04 -0500
+Subject: [PATCH] __mp__: on Linux, rename the PyInit step's symbols across the
+ archive
+
+The step renames each extension's PyInit and pybind11 symbols, and it
+took the definitions in each object and renamed them in that object
+alone. A symbol defined in one object and used from another kept its
+old name in the user: scipy's _fmm_core.cpp.o calls
+init_write_array(pybind11::module_&), which _fmm_core_write_array.cpp.o
+defines, and the relink failed on it. The step now collects the
+definitions in the whole archive and renames them and their references
+in every object, as the macOS one does.
+
+Co-authored-by: wtfyd-agent[bot] <328989958+wtfyd-agent[bot]@users.noreply.github.com>
+---
+ Lib/__mp__/linux.py | 22 ++++++++++++++--------
+ 1 file changed, 14 insertions(+), 8 deletions(-)
+
+diff --git a/Lib/__mp__/linux.py b/Lib/__mp__/linux.py
+index cd0f40927a40bc6ffd8c914db05f85e80a1aafff..2e5aaa92455618bfe98fa6cd6844ffb93bb0bbb4 100644
+--- a/Lib/__mp__/linux.py
++++ b/Lib/__mp__/linux.py
+@@ -221,17 +221,23 @@ def rename_init_symbol_in_file(target_lib):
+ 
+         from .tools.pyobjtools import objcopy as _pyobj_objcopy
+ 
++        # The symbols to rename are the ones this archive defines, but other
++        # objects in it can call them: scipy's _fmm_core.cpp.o calls
++        # init_write_array(pybind11::module_&) from _fmm_core_write_array.cpp.o.
++        # So find the definitions in every object first, then rename them and
++        # the references to them everywhere.
++        object_symbols = {}
++        symbols_to_rename_map = {}
+         for obj_filename in os.listdir(tmpdir):
+             if obj_filename.endswith(".o"):
+                 obj_path = os.path.join(tmpdir, obj_filename)
+                 obj_list_paths.append(obj_path)
+                 obj_filenames.append(obj_filename)
+ 
+-                symbols_to_rename_map = {}
+-
+                 symbol_data = get_object_symbols(obj_path) or []
+                 obj_symbols = [(x[x.rindex(' ') + 1:], x) for x in symbol_data if ' ' in x and len(x) > 3]
+                 obj_symbols = [s for s in obj_symbols if not s[0].startswith(".")]
++                object_symbols[obj_path] = {sym_name for sym_name, _ in obj_symbols}
+ 
+                 for sym_name, full_line in obj_symbols:
+                     if (sym_name.startswith("PyInit_") or sym_name.startswith("_PyInit_") or
+@@ -241,12 +247,12 @@ def rename_init_symbol_in_file(target_lib):
+                             not (' U ' in full_line or full_line.strip().startswith('U ')):
+                         symbols_to_rename_map[sym_name] = f"{sym_name}__mp__{file_hash}"
+ 
+-                if not symbols_to_rename_map:
+-                    continue
+-
+-                for old_sym, new_sym in symbols_to_rename_map.items():
+-                    print(f"Renaming {old_sym} to {new_sym}")
+-                _pyobj_objcopy.rename_obj(obj_path, symbols_to_rename_map)
++        for old_sym, new_sym in symbols_to_rename_map.items():
++            print(f"Renaming {old_sym} to {new_sym}")
++        for obj_path, names in object_symbols.items():
++            obj_rename_map = {old: new for old, new in symbols_to_rename_map.items() if old in names}
++            if obj_rename_map:
++                _pyobj_objcopy.rename_obj(obj_path, obj_rename_map)
+ 
+         os.rename(target_lib, target_lib + ".orig")
+         run("ar", "rcs", target_lib, *obj_filenames, cwd=tmpdir)

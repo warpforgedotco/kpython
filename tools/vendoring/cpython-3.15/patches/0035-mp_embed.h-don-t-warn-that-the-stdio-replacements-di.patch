@@ -1,0 +1,56 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Kevin Turcios <turcioskevinr@gmail.com>
+Date: Sun, 18 Oct 2026 03:48:44 -0500
+Subject: [PATCH] mp_embed.h: don't warn that the stdio replacements differ
+ from the built-ins
+
+mp_embed.h replaces putc, fputc, fputs, fwrite and the like with
+functions that take a void *stream, so that they accept both an EFILE
+and a FILE. GCC warns that these differ from its built-in declarations,
+and every C++ extension built in GNU mode (g++'s default) with warnings
+as errors failed. The block of replacements now turns that warning off,
+GCC's -Wbuiltin-declaration-mismatch and clang's
+-Wincompatible-library-redeclaration, and turns it back on after.
+
+Co-authored-by: wtfyd-agent[bot] <328989958+wtfyd-agent[bot]@users.noreply.github.com>
+---
+ Include/mp_embed.h | 19 +++++++++++++++++++
+ 1 file changed, 19 insertions(+)
+
+diff --git a/Include/mp_embed.h b/Include/mp_embed.h
+index 776952ba431e8668234be87ff2fee653162a08f3..54c649d5efa5a50155477e4f820a1ff5fa802efa 100644
+--- a/Include/mp_embed.h
++++ b/Include/mp_embed.h
+@@ -1071,6 +1071,19 @@ extern FILE *stdout;		/* Standard output stream.  */
+ extern FILE *stderr;		/* Standard error output stream.  */
+ #endif  /* __linux */
+ 
++/* The replacements below take a void *stream so that they accept both an
++   EFILE and a FILE, which differs from the compilers' built-in declarations
++   of putc, fputc, fputs, fwrite and the like. That is intended; don't let
++   it fail builds that turn warnings into errors. */
++#if defined(__clang__)
++#  pragma clang diagnostic push
++#  pragma clang diagnostic ignored "-Wincompatible-library-redeclaration"
++#elif defined(__GNUC__)
++#  pragma GCC diagnostic push
++#  pragma GCC diagnostic ignored "-Wpragmas"
++#  pragma GCC diagnostic ignored "-Wbuiltin-declaration-mismatch"
++#endif
++
+ /* File Opening and Closing */
+ ALWAYS_INLINE MP_DECL(FILE*) fopen(const char* file, const char* mode) {
+   return (FILE*)mp_fopen(file, mode);
+@@ -1875,6 +1888,12 @@ ALWAYS_INLINE MP_DECL(void) rewinddir(DIR *dirp) {
+ }
+ #endif  /* _WIN32 */
+ 
++#if defined(__clang__)
++#  pragma clang diagnostic pop
++#elif defined(__GNUC__)
++#  pragma GCC diagnostic pop
++#endif
++
+ #endif  /* !MONOLITHPY_EMBED_BUILD && !MP_STDIO_ALREADY_LOADED */
+ 
+ #ifdef __cplusplus

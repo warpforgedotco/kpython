@@ -1,0 +1,129 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Kevin Turcios <turcioskevinr@gmail.com>
+Date: Sat, 17 Oct 2026 22:46:29 -0500
+Subject: [PATCH] pyobjtools: read GNU thin archives
+
+On Linux, meson builds the static libraries it doesn't install as GNU
+thin archives (`!<thin>`), whose members stay in the build tree. The
+PyInit rename step rejected them as "not a valid ar archive", so scipy
+failed to build on Linux at subprojects/highs/highs/libhighs.a. The ar
+reader now accepts them and reads each member from the file it names,
+relative to the archive, and nm recognises them as archives too.
+
+Co-authored-by: wtfyd-agent[bot] <328989958+wtfyd-agent[bot]@users.noreply.github.com>
+---
+ Lib/__mp__/tools/pyobjtools/ar.py | 42 +++++++++++++++++++++++--------
+ Lib/__mp__/tools/pyobjtools/nm.py |  2 +-
+ 2 files changed, 33 insertions(+), 11 deletions(-)
+
+diff --git a/Lib/__mp__/tools/pyobjtools/ar.py b/Lib/__mp__/tools/pyobjtools/ar.py
+index fc3b3c5f152b52f37d16cf8fbf9c5fe379589550..e633ab720b58709995a795f5e99b47e6059e19b5 100644
+--- a/Lib/__mp__/tools/pyobjtools/ar.py
++++ b/Lib/__mp__/tools/pyobjtools/ar.py
+@@ -8,13 +8,18 @@
+ Cross-platform ar/lib archive extractor (pure Python).
+ 
+ Extracts member objects from Unix ar archives (.a) and Windows static
+-libraries (.lib). Handles BSD-style and GNU/SysV-style long filenames.
++libraries (.lib). Handles BSD-style and GNU/SysV-style long filenames, and
++GNU thin archives, whose members are files next to the archive.
+ """
+ import os
+ import struct
+ import sys
+ 
+ AR_MAGIC = b'!<arch>\n'
++# GNU ar's thin archives (``ar T``) hold member headers and the symbol table
++# but not the members, which stay where they were built. On Linux, meson makes
++# the static libraries it doesn't install thin, e.g. scipy's libhighs.a.
++THIN_MAGIC = b'!<thin>\n'
+ FAT_MAGIC_BE = b'\xca\xfe\xba\xbe'
+ FAT_MAGIC_LE = b'\xbe\xba\xfe\xca'
+ _MEMBER_HEADER_SIZE = 60
+@@ -38,7 +43,7 @@ def read_symbol_directory(archive_path):
+     """
+     with open(archive_path, 'rb') as f:
+         magic = f.read(8)
+-        if magic != AR_MAGIC:
++        if magic not in (AR_MAGIC, THIN_MAGIC):
+             return []
+ 
+         header_bytes = f.read(_MEMBER_HEADER_SIZE)
+@@ -117,6 +122,15 @@ def parse_int(s, base):
+     }
+ 
+ 
++def _write_member(output_dir, filename, data):
++    safe_name = os.path.basename(filename)
++    output_path = _make_unique_filename(os.path.join(output_dir, safe_name))
++    os.makedirs(output_dir, exist_ok=True)
++    with open(output_path, 'wb') as out_f:
++        out_f.write(data)
++    return output_path
++
++
+ def extract_archive(archive_path, output_dir="."):
+     """Extract all object members from an ar archive.
+ 
+@@ -128,8 +142,11 @@ def extract_archive(archive_path, output_dir="."):
+         if magic.startswith(FAT_MAGIC_BE) or magic.startswith(FAT_MAGIC_LE):
+             raise ValueError(f"{archive_path}: macOS fat binary, not an ar archive")
+ 
+-        if magic != AR_MAGIC:
++        if magic not in (AR_MAGIC, THIN_MAGIC):
+             raise ValueError(f"{archive_path}: not a valid ar archive")
++        thin = magic == THIN_MAGIC
++        # A thin archive names its members relative to its own directory.
++        archive_dir = os.path.dirname(os.path.abspath(archive_path))
+ 
+         long_names_table = None
+         extracted = []
+@@ -163,7 +180,10 @@ def extract_archive(archive_path, output_dir="."):
+                 filename = f.read(name_len).decode('ascii').rstrip('\x00')
+                 data_size -= name_len
+             elif raw_name.startswith('/') and long_names_table is not None:
+-                offset = int(raw_name[1:])
++                # GNU ar pads the offset over a short name of exactly 15
++                # characters and can leave that name's closing "/" in the last
++                # column ("/237           /"); like ar, read the digits only.
++                offset = int(raw_name[1:].split('/')[0])
+                 end = long_names_table.find(b'/\n', offset)
+                 if end == -1:
+                     end = long_names_table.find(b'\x00', offset)
+@@ -173,15 +193,17 @@ def extract_archive(archive_path, output_dir="."):
+             else:
+                 filename = raw_name.rstrip('/')
+ 
++            if thin:
++                # The header is all there is; the data is in the named file.
++                if filename and not filename.startswith('__.SYMDEF'):
++                    with open(os.path.join(archive_dir, filename), 'rb') as member_f:
++                        extracted.append(_write_member(output_dir, filename, member_f.read()))
++                continue
++
+             if filename.startswith('__.SYMDEF') or not filename:
+                 f.seek(data_size, 1)
+             else:
+-                safe_name = os.path.basename(filename)
+-                output_path = _make_unique_filename(os.path.join(output_dir, safe_name))
+-                os.makedirs(output_dir, exist_ok=True)
+-                with open(output_path, 'wb') as out_f:
+-                    out_f.write(f.read(data_size))
+-                extracted.append(output_path)
++                extracted.append(_write_member(output_dir, filename, f.read(data_size)))
+ 
+             if size % 2 != 0:
+                 f.seek(1, 1)
+diff --git a/Lib/__mp__/tools/pyobjtools/nm.py b/Lib/__mp__/tools/pyobjtools/nm.py
+index 2702585c7e035cdf06e588ad4e9640dba7f45692..356552bd84f11c0bf62311f3eac4883b6f621958 100644
+--- a/Lib/__mp__/tools/pyobjtools/nm.py
++++ b/Lib/__mp__/tools/pyobjtools/nm.py
+@@ -51,7 +51,7 @@ def detect_format(path):
+     if len(header) < 4:
+         return None
+ 
+-    if header[:8] == b'!<arch>\n':
++    if header[:8] in (b'!<arch>\n', b'!<thin>\n'):
+         return 'ar'
+ 
+     if header[:4] == b'\xde\xc0\x17\x0b':

@@ -1,0 +1,40 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Kevin Turcios <turcioskevinr@gmail.com>
+Date: Sat, 17 Oct 2026 23:13:38 -0500
+Subject: [PATCH] pyobjtools: rename Darwin LTO symbols by their IR names
+
+rename_clang_lto rewrites textual IR, where globals are @PyInit_foo, but
+it is given linker names, which on Darwin carry a "_" prefix
+(_PyInit_foo). No pattern matched, so on macOS the PyInit rename, and
+every other rename of an LTO object, silently changed nothing. It now
+strips the prefix when the module's target triple is Darwin.
+
+Co-authored-by: wtfyd-agent[bot] <328989958+wtfyd-agent[bot]@users.noreply.github.com>
+---
+ Lib/__mp__/tools/pyobjtools/objcopy.py | 9 +++++++++
+ 1 file changed, 9 insertions(+)
+
+diff --git a/Lib/__mp__/tools/pyobjtools/objcopy.py b/Lib/__mp__/tools/pyobjtools/objcopy.py
+index 9976358e49c4ede6156bb5dc62bf3cccd7e43044..5fbf042aa01830ea32513dd6450b98491930ab2c 100644
+--- a/Lib/__mp__/tools/pyobjtools/objcopy.py
++++ b/Lib/__mp__/tools/pyobjtools/objcopy.py
+@@ -1135,10 +1135,19 @@ def _clang_lto_rename_variable_length(data, rename_map, clang="clang"):
+         with open(ll_mid, "r", encoding="utf-8", errors="replace") as f:
+             text = f.read()
+ 
++        # The map holds linker names, as nm prints them. On Darwin those carry
++        # a "_" prefix that IR names don't: _PyInit_foo is @PyInit_foo.
++        triple = re.search(r'^target triple = "([^"]*)"', text, re.M)
++        global_prefix = "_" if triple and re.search(r"apple|darwin|macos", triple.group(1)) else ""
++
+         renamed = 0
+         ident_tail = r"(?![A-Za-z0-9_$.])"
+         ident_head = r"(?<![A-Za-z0-9_$.])"
+         for old, new in rename_map.items():
++            if global_prefix:
++                if not (old.startswith(global_prefix) and new.startswith(global_prefix)):
++                    continue
++                old, new = old[len(global_prefix):], new[len(global_prefix):]
+             pattern = ident_head + r"@" + re.escape(old) + ident_tail
+             text, count = re.subn(pattern, "@" + new, text)
+             if count:

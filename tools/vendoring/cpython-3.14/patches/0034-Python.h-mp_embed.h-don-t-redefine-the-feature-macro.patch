@@ -1,0 +1,57 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Kevin Turcios <turcioskevinr@gmail.com>
+Date: Sun, 18 Oct 2026 03:30:22 -0500
+Subject: [PATCH] Python.h, mp_embed.h: don't redefine the feature macros on
+ Linux
+
+mp_embed.h, which Python.h includes first, defined _GNU_SOURCE without a
+value, which conflicts with -D_GNU_SOURCE (1), and included <stdint.h>,
+so glibc set _POSIX_C_SOURCE and _XOPEN_SOURCE before pyconfig.h set
+CPython's. Every extension built on Linux warned three times, and
+contourpy, which builds with werror=true, failed. mp_embed.h now
+defines _GNU_SOURCE as 1 unless it is defined, and Python.h drops
+glibc's two values, which it has already applied, before pyconfig.h.
+
+Co-authored-by: wtfyd-agent[bot] <328989958+wtfyd-agent[bot]@users.noreply.github.com>
+---
+ Include/Python.h   | 10 ++++++++++
+ Include/mp_embed.h |  5 ++++-
+ 2 files changed, 14 insertions(+), 1 deletion(-)
+
+diff --git a/Include/Python.h b/Include/Python.h
+index d7aebfe1be85d93dbeead1082636048edea1a08f..01786dad21a198b28795c58532d9df628b5d0efb 100644
+--- a/Include/Python.h
++++ b/Include/Python.h
+@@ -7,6 +7,16 @@
+ 
+ #include "mp_embed.h"
+ 
++#if defined(__linux) && defined(MONOLITHPYEMBED)
++/* mp_embed.h comes first and includes <stdint.h>, so glibc has already set
++   _POSIX_C_SOURCE and _XOPEN_SOURCE (to its own values, under _GNU_SOURCE)
++   when pyconfig.h sets CPython's. glibc has applied them by now; drop its
++   values so that pyconfig.h doesn't redefine them, which builds that turn
++   warnings into errors (contourpy) reject. */
++#  undef _POSIX_C_SOURCE
++#  undef _XOPEN_SOURCE
++#endif
++
+ // This seems to be needed for better stability on windows when embedding.
+ #define PYBIND11_SIMPLE_GIL_MANAGEMENT
+ 
+diff --git a/Include/mp_embed.h b/Include/mp_embed.h
+index 16bad32b3c3be8c6df7fcf41e9d81663a9332ffd..776952ba431e8668234be87ff2fee653162a08f3 100644
+--- a/Include/mp_embed.h
++++ b/Include/mp_embed.h
+@@ -9,7 +9,10 @@
+ #if !defined(__ASSEMBLER__) && !defined(BYPASS_MP_EMBED)
+ 
+ #ifdef __linux
+-# define _GNU_SOURCE
++/* As -D_GNU_SOURCE defines it, so that the two don't conflict. */
++# ifndef _GNU_SOURCE
++#  define _GNU_SOURCE 1
++# endif
+ #endif  /* __linux */
+ 
+ #include <stdint.h>

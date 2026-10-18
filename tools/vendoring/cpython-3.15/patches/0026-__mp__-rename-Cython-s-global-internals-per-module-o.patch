@@ -1,0 +1,59 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Kevin Turcios <turcioskevinr@gmail.com>
+Date: Sat, 17 Oct 2026 22:50:22 -0500
+Subject: [PATCH] __mp__: rename Cython's global internals per module on macOS
+
+Cython leaves a few module internals global: __pyx_module_is_main_<name>,
+__pyx_wrapperbase_<slot>, and, in Cython 3.3,
+__Pyx_PyProbablyModule_GetDict, which every module compiled with
+runtime cline-in-traceback defines. Apple's linker rejects the
+duplicates, so once two such modules were linked into the interpreter
+the relink failed: sqlalchemy's seven Cython modules all define
+__Pyx_PyProbablyModule_GetDict.
+
+The PyInit rename step already gave pyx_CommonTypesMetaclass this
+treatment one symbol at a time. On macOS it now gives every global
+__pyx_/__Pyx_ definition the module's suffix; static ones can't clash
+and are left alone. Linux links with -allow-multiple-definition, so the
+duplicates are harmless there, and renaming more symbols in GCC LTO
+objects only adds work for the rewrite of their bytecode.
+
+Co-authored-by: wtfyd-agent[bot] <328989958+wtfyd-agent[bot]@users.noreply.github.com>
+---
+ Lib/__mp__/darwin.py | 15 ++++++++++++++-
+ 1 file changed, 14 insertions(+), 1 deletion(-)
+
+diff --git a/Lib/__mp__/darwin.py b/Lib/__mp__/darwin.py
+index f2c9da30a6cee63cddad9eea6800cf1d09480617..2f05560f1721c23879c06542ae59259c53f3d108 100644
+--- a/Lib/__mp__/darwin.py
++++ b/Lib/__mp__/darwin.py
+@@ -102,6 +102,15 @@ def rename_symbols_in_file(target_lib, suffix, protected_symbols=[]):
+         subprocess.run(["libtool", "-static", "-o", target_lib] + obj_list)
+ 
+ 
++def _is_global_definition(nm_line):
++    """Whether an nm line ("<addr> <type> <name>") defines a global symbol.
++
++    nm writes local symbols' types in lower case and undefined ones as U.
++    """
++    fields = nm_line.split()
++    return len(fields) >= 2 and fields[-2].isupper() and fields[-2] != "U"
++
++
+ def rename_init_symbol_in_file(target_lib):
+     target_lib = os.path.abspath(target_lib)
+     with tempfile.TemporaryDirectory() as tmpdir:
+@@ -126,8 +135,12 @@ def rename_init_symbol_in_file(target_lib):
+                 obj_symbols = [(x[x.rindex(' ') + 1:], x) for x in symbol_data if len(x) > 3]
+                 obj_symbols = [x for x in obj_symbols if not x[0].startswith(".")]
+                 for sym in obj_symbols:
++                    # Cython leaves some module internals global, e.g. __pyx_module_is_main_<name>,
++                    # and __Pyx_PyProbablyModule_GetDict, which Cython 3.3 does not make static. They clash between modules.
++                    cython_internal = ("__pyx_" in sym[0] or "__Pyx_" in sym[0]) and \
++                        _is_global_definition(sym[1])
+                     if sym[0].startswith("PyInit_") or sym[0].startswith("_PyInit_") or \
+-                            "pyx_CommonTypesMetaclass" in sym[0] or \
++                            "pyx_CommonTypesMetaclass" in sym[0] or cython_internal or \
+                             "f2pyinittypes" in sym[0] or \
+                             ("pybind11" in sym[0] and '@' not in sym[0] and '?' not in sym[0]):
+                         symbols_to_rename.add(sym[0])

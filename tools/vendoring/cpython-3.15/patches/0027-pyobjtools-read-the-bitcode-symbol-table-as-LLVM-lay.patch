@@ -1,0 +1,240 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Kevin Turcios <turcioskevinr@gmail.com>
+Date: Sat, 17 Oct 2026 23:13:38 -0500
+Subject: [PATCH] pyobjtools: read the bitcode symbol table as LLVM lays it out
+
+nm_clang_lto guessed where the irsymtab's symbol array and string table
+started, by scanning for offsets whose names looked like identifiers,
+and stopped at the first name that didn't. It also read bit 0 of a
+symbol's flags as "undefined", where LLVM keeps the visibility. On a
+Cython module it found 4 of its symbols, and the PyInit rename on macOS,
+where packages are LTO bitcode, saw only part of each object.
+
+It now decodes the SYMTAB and STRTAB blocks' blobs from the bitstream
+and reads the irsymtab header and symbols as llvm/Object/IRSymtab.h
+defines them, leaving out intrinsics as nm does. Over the 4787 bitcode
+objects of the installed packages its global and undefined symbols now
+match nm's exactly.
+
+Co-authored-by: wtfyd-agent[bot] <328989958+wtfyd-agent[bot]@users.noreply.github.com>
+---
+ Lib/__mp__/tools/pyobjtools/nm.py | 178 ++++++++++++++++++------------
+ 1 file changed, 109 insertions(+), 69 deletions(-)
+
+diff --git a/Lib/__mp__/tools/pyobjtools/nm.py b/Lib/__mp__/tools/pyobjtools/nm.py
+index 356552bd84f11c0bf62311f3eac4883b6f621958..f67f774015e498b5ac6dc8d8fc644aa4bb5608ef 100644
+--- a/Lib/__mp__/tools/pyobjtools/nm.py
++++ b/Lib/__mp__/tools/pyobjtools/nm.py
+@@ -503,11 +503,27 @@ def _unwrap_bitcode(data):
+     return data
+ 
+ 
++# Bit positions in irsymtab's storage::Symbol::Flags (llvm/Object/IRSymtab.h).
++_IRSYM_UNDEFINED = 1 << 3
++_IRSYM_WEAK = 1 << 4
++_IRSYM_COMMON = 1 << 5
++_IRSYM_GLOBAL = 1 << 10
++_IRSYM_EXECUTABLE = 1 << 13
++
++_BITCODE_STRTAB_BLOCK_ID = 23
++_BITCODE_SYMTAB_BLOCK_ID = 25
++
++
+ def nm_clang_lto(path):
++    """List the symbols of an LLVM bitcode file from its irsymtab.
++
++    The SYMTAB block holds one blob, the irsymtab: a header of (offset, size)
++    word pairs, the symbols among them, 24 bytes each. Their names are
++    (offset, size) pairs into the STRTAB block's blob.
++    """
+     with open(path, 'rb') as f:
+         data = _unwrap_bitcode(f.read())
+ 
+-    blocks = []
+     pos_bits = 32
+ 
+     def read_bits(n):
+@@ -542,91 +558,115 @@ def align32():
+         if r:
+             pos_bits += 32 - r
+ 
++    def read_block_blob(abbrev_width, content_end):
++        """Return the first blob operand in a block, or None.
++
++        LLVM writes the SYMTAB and STRTAB blocks as one DEFINE_ABBREV and
++        one record that uses it, whose last operand is the blob.
++        """
++        abbrevs = []
++        while pos_bits // 8 < content_end:
++            abbrev_id = read_bits(abbrev_width)
++            if abbrev_id == 0:  # END_BLOCK
++                return None
++            if abbrev_id == 1:  # ENTER_SUBBLOCK: not expected here
++                return None
++            if abbrev_id == 2:  # DEFINE_ABBREV
++                ops = []
++                num_ops = read_vbr(5)
++                while len(ops) < num_ops:
++                    if read_bits(1):
++                        ops.append(('literal', read_vbr(8)))
++                        continue
++                    encoding = read_bits(3)
++                    if encoding in (1, 2):  # fixed, vbr
++                        ops.append((encoding, read_vbr(5)))
++                    else:  # array, char6, blob
++                        ops.append((encoding, None))
++                abbrevs.append(ops)
++                continue
++            if abbrev_id == 3:  # UNABBREV_RECORD
++                read_vbr(6)
++                for _ in range(read_vbr(6)):
++                    read_vbr(6)
++                continue
++            ops = abbrevs[abbrev_id - 4]
++            i = 0
++            while i < len(ops):
++                kind, width = ops[i]
++                if kind == 'literal':
++                    pass
++                elif kind == 1:
++                    read_bits(width)
++                elif kind == 2:
++                    read_vbr(width)
++                elif kind == 3:  # array of the next operand
++                    elem_kind, elem_width = ops[i + 1]
++                    for _ in range(read_vbr(6)):
++                        if elem_kind == 1:
++                            read_bits(elem_width)
++                        elif elem_kind == 2:
++                            read_vbr(elem_width)
++                        else:
++                            read_bits(6)
++                    i += 1
++                elif kind == 4:
++                    read_bits(6)
++                elif kind == 5:
++                    length = read_vbr(6)
++                    align32()
++                    start = pos_bits // 8
++                    return data[start:start + length]
++                i += 1
++        return None
++
++    blobs = {}
+     while pos_bits // 8 < len(data):
+         abbrevid = read_bits(2)
+         if abbrevid != 1:
+             break
+         block_id = read_vbr(8)
+-        read_vbr(4)
++        abbrev_width = read_vbr(4)
+         align32()
+         byte_pos = pos_bits // 8
+         block_len = struct.unpack_from("<I", data, byte_pos)[0]
+         pos_bits += 32
+         content_start = pos_bits // 8
+         content_end = content_start + block_len * 4
+-        blocks.append((block_id, content_start, content_end))
++        if block_id in (_BITCODE_STRTAB_BLOCK_ID, _BITCODE_SYMTAB_BLOCK_ID):
++            blobs[block_id] = read_block_blob(abbrev_width, content_end)
+         pos_bits = content_end * 8
+ 
+-    strtab_block = None
+-    symtab_block = None
+-    for block_id, cs, ce in blocks:
+-        if block_id == 23:
+-            strtab_block = data[cs:ce]
+-        elif block_id == 25:
+-            symtab_block = data[cs:ce]
+-
+-    if strtab_block is None:
++    strtab = blobs.get(_BITCODE_STRTAB_BLOCK_ID)
++    symtab = blobs.get(_BITCODE_SYMTAB_BLOCK_ID)
++    if not strtab or not symtab:
+         return []
+ 
+-    symbols = []
+-
+-    if symtab_block and len(symtab_block) > 24:
+-        raw_strtab = bytes(strtab_block)
+-        raw_symtab = bytes(symtab_block)
+-
+-        best_result = None
+-        best_count = 0
++    # storage::Header: Version, Producer, Modules, Comdats, Symbols, ...;
++    # Str and Range are both an (offset, size) pair of words.
++    symbols_offset, symbols_count = struct.unpack_from("<II", symtab, 4 + 3 * 8)
+ 
+-        for str_skip in range(0, min(len(raw_strtab), 64)):
+-            strtab_data = raw_strtab[str_skip:]
+-            strtab_len = len(strtab_data)
+-            if strtab_len < 1:
+-                continue
+-            b0 = strtab_data[0]
+-            if not (b0 == 95 or 48 <= b0 <= 57 or 65 <= b0 <= 90 or 97 <= b0 <= 122):
+-                continue
++    symbols = []
++    for i in range(symbols_count):
++        name_off, name_size, ir_off, ir_size, _comdat, flags = struct.unpack_from(
++            "<6I", symtab, symbols_offset + i * 24)
++        # Intrinsics such as llvm.memcpy are listed as undefined, but never
++        # reach the linker; nm leaves them out too.
++        if strtab[ir_off:ir_off + ir_size].startswith(b"llvm."):
++            continue
++        name = strtab[name_off:name_off + name_size].decode("utf-8", errors="replace")
+ 
+-            for sym_skip in range(0, min(len(raw_symtab) - 24, 128), 4):
+-                symtab_blob = raw_symtab[sym_skip:]
+-                blob_size = len(symtab_blob)
+-                count = 0
+-                pos = 0
+-                while pos + 24 <= blob_size:
+-                    name_off = struct.unpack_from("<I", symtab_blob, pos)[0]
+-                    name_sz = struct.unpack_from("<I", symtab_blob, pos + 4)[0]
+-                    if (0 < name_sz < 4096
+-                            and name_off + name_sz <= strtab_len
+-                            and all(b == 95 or 48 <= b <= 57 or 65 <= b <= 90 or 97 <= b <= 122
+-                                    for b in strtab_data[name_off:name_off + name_sz])):
+-                        count += 1
+-                        pos += 24
+-                    else:
+-                        break
+-                if count > best_count:
+-                    best_count = count
+-                    best_result = (str_skip, sym_skip, count)
+-
+-        if best_result and best_count >= 3:
+-            str_skip, sym_skip, count = best_result
+-            strtab_data = raw_strtab[str_skip:]
+-            symtab_blob = raw_symtab[sym_skip:]
+-            for i in range(count):
+-                pos = i * 24
+-                name_off = struct.unpack_from("<I", symtab_blob, pos)[0]
+-                name_sz = struct.unpack_from("<I", symtab_blob, pos + 4)[0]
+-                flags = struct.unpack_from("<I", symtab_blob, pos + 20)[0]
+-
+-                name = strtab_data[name_off:name_off + name_sz].decode("ascii", errors="replace")
+-
+-                if flags & 0x1:
+-                    tc = 'U'
+-                elif flags & 0x4:
+-                    tc = 'W'
+-                elif flags & 0x2:
+-                    tc = 'C'
+-                else:
+-                    tc = 'T'
+-                symbols.append(Symbol(name, None, tc))
++        if flags & _IRSYM_UNDEFINED:
++            tc = 'U'
++        elif flags & _IRSYM_COMMON:
++            tc = 'C'
++        elif flags & _IRSYM_WEAK:
++            tc = 'W'
++        else:
++            tc = 'T' if flags & _IRSYM_EXECUTABLE else 'D'
++            if not flags & _IRSYM_GLOBAL:
++                tc = tc.lower()
++        symbols.append(Symbol(name, None, tc))
+ 
+     return symbols
+ 

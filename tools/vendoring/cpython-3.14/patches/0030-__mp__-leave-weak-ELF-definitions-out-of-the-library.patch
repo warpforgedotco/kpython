@@ -1,0 +1,61 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Kevin Turcios <turcioskevinr@gmail.com>
+Date: Sun, 18 Oct 2026 00:33:07 -0500
+Subject: [PATCH] __mp__: leave weak ELF definitions out of the library rename
+
+analyze_and_rename_library_symbols gives each library's symbols a
+suffix of its own, weak definitions included. On ELF, C++ inline
+functions sit in COMDAT groups keyed by a name of their own (an
+inline destructor's D0, D1 and D2 are in group D5), and the key kept
+its name: the linker kept one library's group and dropped the others',
+whose renamed members were then undefined. scipy's relink failed on
+_highspy._core's HighsOptions destructor. Weak definitions merge rather
+than clash, so on Linux they are now left as they are.
+
+Co-authored-by: wtfyd-agent[bot] <328989958+wtfyd-agent[bot]@users.noreply.github.com>
+---
+ Lib/__mp__/common.py |  5 +++++
+ Lib/__mp__/linux.py  | 14 ++++++++++++++
+ 2 files changed, 19 insertions(+)
+
+diff --git a/Lib/__mp__/common.py b/Lib/__mp__/common.py
+index 30f4dd45b8f551d053846e173ebecf1c968aa70f..b7d68a87a64896fa2664e73ffeb6bba4623b041a 100644
+--- a/Lib/__mp__/common.py
++++ b/Lib/__mp__/common.py
+@@ -946,6 +946,11 @@ def extract_library(lib_path):
+                             # Track if this is a local symbol (can't cause conflicts, shouldn't be renamed)
+                             if hasattr(platform_module, 'is_local_symbol') and platform_module.is_local_symbol(line):
+                                 local_symbols.add(sym_name)
++                            # Weak definitions merge instead of clashing, and on ELF
++                            # renaming them can break their COMDAT group: see
++                            # linux.is_comdat_member_symbol.
++                            if hasattr(platform_module, 'is_comdat_member_symbol') and platform_module.is_comdat_member_symbol(line):
++                                local_symbols.add(sym_name)
+                             # Track symbols from excluded objects
+                             if obj_is_excluded:
+                                 excluded_obj_syms.add(sym_name)
+diff --git a/Lib/__mp__/linux.py b/Lib/__mp__/linux.py
+index 1fdafa9bd5a149f2c94c285b7b3e8eb2d376fa98..cd0f40927a40bc6ffd8c914db05f85e80a1aafff 100644
+--- a/Lib/__mp__/linux.py
++++ b/Lib/__mp__/linux.py
+@@ -79,6 +79,20 @@ def is_undefined_symbol(symbol_line):
+     return ' U ' in symbol_line or symbol_line.strip().startswith('U ')
+ 
+ 
++def is_comdat_member_symbol(symbol_line):
++    """Whether an nm line is a weak definition, such as a C++ inline function.
++
++    These sit in COMDAT groups, keyed by a name of their own: an inline
++    destructor's D0, D1 and D2 are in group D5. Renaming the members but not
++    the key, as the library rename did, let the linker keep one library's
++    group and drop another's, whose renamed members were then undefined
++    (scipy's _highspy._core and HighsOptions). Weak definitions merge rather
++    than clash, so they need no rename.
++    """
++    fields = symbol_line.split()
++    return len(fields) >= 2 and fields[-2] in ("W", "V")
++
++
+ def is_local_symbol(symbol_line):
+     """Check if a symbol line from nm represents a local (non-global) symbol.
+ 
