@@ -32,7 +32,7 @@ index 3a43c0a7140bc23bfae36b67f1f3272684e1f8b2..51e799e337f969a40f638bb2f511edc3
    --with-system-expat --with-system-libmpdec \
    CC="$CC" \
 diff --git a/build.sh b/build.sh
-index f99ef7dba0d8667ab5e77f018d3564877b24804e..ba89bae7054244071f7df9ad27b6b656362d129c 100755
+index cb9bd8e2c705afcd52d00a7b24b7e2da02a19516..38f12f6555d2a510f58edc8959b7e5886951367f 100755
 --- a/build.sh
 +++ b/build.sh
 @@ -569,7 +569,9 @@ export "CXXFLAGS=-I${PREFIX}/include -fPIC -flto -fuse-linker-plugin -fno-fat-lt

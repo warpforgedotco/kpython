@@ -1,0 +1,29 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Kevin Turcios <turcioskevinr@gmail.com>
+Date: Sun, 18 Oct 2026 15:20:45 -0500
+Subject: [PATCH] build.sh: link librt dynamically
+
+The interpreter's LIBS named glibc's static librt (-l:librt.a), and every
+later relink reuses LIBS. Ubuntu ships librt.a with libc6-dev, but RHEL keeps
+it in glibc-static, an optional package from a repository that isn't on by
+default, so on RHEL 8 installing any package that needs a relink failed. The
+interpreter loads librt.so.1 dynamically all the same; -lrt says so.
+
+Co-authored-by: wtfyd-agent[bot] <328989958+wtfyd-agent[bot]@users.noreply.github.com>
+---
+ build.sh | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/build.sh b/build.sh
+index f99ef7dba0d8667ab5e77f018d3564877b24804e..cb9bd8e2c705afcd52d00a7b24b7e2da02a19516 100755
+--- a/build.sh
++++ b/build.sh
+@@ -576,7 +576,7 @@ export "CPPFLAGS=-I${PREFIX}/include"
+   CXX="$CXX" \
+   CFLAGS="-g $CFLAGS" \
+   LDFLAGS="-g -Xlinker -export-dynamic -rdynamic -Bsymbolic-functions -Wl,-z,relro -Wl,-allow-multiple-definition $LDFLAGS" \
+-  LIBS="-l:libffi.a -l:libbz2.a -l:libuuid.a -l:libsqlite3.a -l:liblzma.a -l:librt.a -l:libmp_embed.a" \
++  LIBS="-l:libffi.a -l:libbz2.a -l:libuuid.a -l:libsqlite3.a -l:liblzma.a -lrt -l:libmp_embed.a" \
+   PROFILE_TASK='-m test --pgo -x test_json ' \
+   MODULE_BUILDTYPE=static \
+   ax_cv_c_float_words_bigendian=no \
