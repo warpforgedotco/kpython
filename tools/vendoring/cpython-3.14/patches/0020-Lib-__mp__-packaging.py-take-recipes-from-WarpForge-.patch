@@ -14,7 +14,7 @@ Co-authored-by: wtfyd-agent[bot] <328989958+wtfyd-agent[bot]@users.noreply.githu
  1 file changed, 5 insertions(+), 1 deletion(-)
 
 diff --git a/Lib/__mp__/packaging.py b/Lib/__mp__/packaging.py
-index 5fd25d3d7db418f27b5f1df036fecccd545f8c66..c011a72bbea562f77ab73a5f0382809a33101ad2 100644
+index 5fd25d3d7db418f27b5f1df036fecccd545f8c66..839fcc57185aafdb394750161646035908591492 100644
 --- a/Lib/__mp__/packaging.py
 +++ b/Lib/__mp__/packaging.py
 @@ -6,9 +6,13 @@
@@ -28,7 +28,7 @@ index 5fd25d3d7db418f27b5f1df036fecccd545f8c66..c011a72bbea562f77ab73a5f0382809a
      "MONOLITHPY_PACKAGE_URL",
 -    "https://raw.githubusercontent.com/Nuitka/MonolithPy-packages/master",
 +    "https://raw.githubusercontent.com/warpforgedotco/MonolithPy-packages/"
-+    "7a7f1f71537f7071b7eb607e79844ff28697aa29",
++    "779a76a7364b8b1525ddf1a05d72a27fe05bc841",
  )
  
  

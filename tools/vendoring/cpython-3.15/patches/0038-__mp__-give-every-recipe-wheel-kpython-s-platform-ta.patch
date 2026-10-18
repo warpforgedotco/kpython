@@ -67,7 +67,7 @@ index 7e22bd5554078f33038f19455a2d84096ccd8f0e..122cfb322e0e041c48e0c2e0d3dbc55a
      import packaging.utils
      return f"{packaging.utils.canonicalize_name(pkg).replace('-', '_')}-{version}-{get_wheel_tag()}.whl"
 diff --git a/Lib/__mp__/packaging.py b/Lib/__mp__/packaging.py
-index 4297641c202e35f300ddd5451cdf42190f38c3eb..b5915ddc9cd5c6efb3778e09c393b327915d60fb 100644
+index e315ff89605c4769ce5dfe2233bf795f443e7078..ffcf7408bfb59bf7601aa74bf13c28bb93b52f6b 100644
 --- a/Lib/__mp__/packaging.py
 +++ b/Lib/__mp__/packaging.py
 @@ -244,6 +244,7 @@ def build_package(package_name, version, script_metadata, wheel_directory):
