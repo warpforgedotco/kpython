@@ -1,0 +1,111 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "tools/vendoring/**"
+      - "scripts/vendor_cpython.py"
+      - ".github/workflows/build.yml"
+  schedule:
+    # Patches that still apply can still fail to build or to install
+    # packages; the Patches workflow only checks that they apply.
+    - cron: "41 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build ${{ matrix.series }} on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, ubuntu-24.04]
+        series: ["3.14", "3.15"]
+    env:
+      SERIES: ${{ matrix.series }}
+      INSTALL: ${{ github.workspace }}/build/install-${{ matrix.series }}
+      # The build scripts install meson and friends with pip --user.
+      PYTHONUSERBASE: ${{ github.workspace }}/build/pyuser
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Install the Linux toolchain
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq gfortran gperf ninja-build autoconf automake libtool libtool-bin
+
+      - name: Build
+        run: uv run scripts/vendor_cpython.py build --series "$SERIES" -- "$INSTALL"
+
+      - name: Smoke test
+        run: |
+          python="$INSTALL/bin/python$SERIES"
+          "$python" -c "import sys, sysconfig; print(sys.version, sys.implementation.name, sysconfig.get_config_var('SOABI'), len(sys.builtin_module_names))"
+          "$python" "build/$SERIES/cpython/tests/python_smoke.py"
+
+      - name: Links only system libraries
+        run: |
+          python="$INSTALL/bin/python$SERIES"
+          if [ "$RUNNER_OS" = macOS ]; then
+            extra=$(otool -L "$python" | tail -n +2 | grep -v -e /System/ -e /usr/lib/ || true)
+          else
+            extra=$(ldd "$python" | grep -v -e linux-vdso -e libc.so -e libm.so -e ld-linux || true)
+          fi
+          if [ -n "$extra" ]; then
+            echo "::error::The interpreter links libraries beyond the system's:"
+            echo "$extra"
+            exit 1
+          fi
+
+      - name: Install a C extension from source
+        run: |
+          python="$INSTALL/bin/python$SERIES"
+          "$python" -m pip install --no-binary markupsafe markupsafe
+          "$python" -c "import sys, markupsafe; assert 'markupsafe._speedups' in sys.builtin_module_names; print(markupsafe.escape('<a>'))"
+
+      - name: Install numpy
+        run: |
+          python="$INSTALL/bin/python$SERIES"
+          "$python" -m pip install numpy
+          "$python" -c "
+          import numpy as np
+          deps = np.show_config(mode='dicts')['Build Dependencies']
+          assert deps['blas'].get('found') and deps['lapack'].get('found'), deps
+          print(np.__version__, np.linalg.solve(np.eye(3) * 2, np.ones(3)))
+          "
+
+  report-scheduled-failure:
+    # Like the Patches workflow: keep one open issue, and add each further
+    # failed run to it until someone closes it.
+    name: Report scheduled failure
+    needs: [build]
+    if: failure() && github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - name: Open or update the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title="kpython no longer builds or installs packages"
+          body="The scheduled build failed: $RUN_URL
+
+          A patch series still applies but no longer builds, passes the smoke test, or installs markupsafe or numpy; the failed job names the series and the platform."
+          number=$(gh issue list --state open --search "\"$title\" in:title" --json number,title \
+            --jq "map(select(.title == \"$title\")) | .[0].number // empty")
+          if [ -n "$number" ]; then
+            gh issue comment "$number" --body "Failed again: $RUN_URL"
+          else
+            gh issue create --title "$title" --body "$body" --label bug
+          fi
