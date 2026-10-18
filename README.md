@@ -106,8 +106,9 @@ On v3.14.6, 0001 to 0011 reproduce MonolithPy `66fb6eff` exactly, except for:
 | 0035 | both | `mp_embed.h` turns off the compilers' warning that its stdio replacements, which take a `void *stream` to accept both an `EFILE` and a `FILE`, differ from the built-in `putc`, `fputc`, `fputs` and `fwrite`. With GCC, C++ extensions built in GNU mode with warnings as errors failed. |
 | 0036 | both | On macOS the wheels MonolithPy builds are tagged with the deployment target (`macosx_11_0_arm64`, from `sysconfig.get_platform()`) instead of the running system (`macosx_26_0`). What they hold targets macOS 11.0, like the interpreter, but macOS older than the build machine couldn't install them. |
 | 0037 | both | pip also searches [kpython's wheel index](https://github.com/warpforgedotco/kpython-wheels), after the configured indexes. For 3.15 MonolithPy's mirror has no wheels; for 3.14 its macOS numpy doesn't link BLAS into matmul, which ran 60 times slower, and the index has kpython's builds. `KPYTHON_INDEX_URL` overrides it; an empty value turns it off. |
-| 0038 | 3.15 | `build.sh` and `build.mac.sh` build the stub dynamic loader. 3.15's `dynload_shlib.c` no longer compiles with dynamic loading turned off. |
-| 0039 | 3.15 | Extension modules that export a PEP 793 hook (`PyModExport_<name>`) instead of `PyInit_<name>` are linked in: `_PyImport_AppendInittabExport()` registers them, and the relink tooling finds and registers them. |
+| 0038 | both | `build_package` gives every recipe's wheel kpython's platform tag (`get_wheel_tag()`), whatever backend built it. setuptools named Linux wheels `linux_x86_64`, which says nothing about the glibc they need. |
+| 0039 | 3.15 | `build.sh` and `build.mac.sh` build the stub dynamic loader. 3.15's `dynload_shlib.c` no longer compiles with dynamic loading turned off. |
+| 0040 | 3.15 | Extension modules that export a PEP 793 hook (`PyModExport_<name>`) instead of `PyInit_<name>` are linked in: `_PyImport_AppendInittabExport()` registers them, and the relink tooling finds and registers them. |
 
 ### Moving to v3.14.8
 

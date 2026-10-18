@@ -1,0 +1,80 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Kevin Turcios <turcioskevinr@gmail.com>
+Date: Sun, 18 Oct 2026 12:23:21 -0500
+Subject: [PATCH] __mp__: give every recipe wheel kpython's platform tag
+
+setuptools names wheels for the bare platform (linux_x86_64), which a wheel
+index won't serve and which says nothing about the glibc the wheel needs.
+build_package now retags whatever the recipe built with get_wheel_tag()'s
+platform, as meson-python already does.
+
+Co-authored-by: wtfyd-agent[bot] <328989958+wtfyd-agent[bot]@users.noreply.github.com>
+---
+ Lib/__mp__/common.py    | 41 +++++++++++++++++++++++++++++++++++++++++
+ Lib/__mp__/packaging.py |  1 +
+ 2 files changed, 42 insertions(+)
+
+diff --git a/Lib/__mp__/common.py b/Lib/__mp__/common.py
+index 7e22bd5554078f33038f19455a2d84096ccd8f0e..122cfb322e0e041c48e0c2e0d3dbc55a250a2f6f 100644
+--- a/Lib/__mp__/common.py
++++ b/Lib/__mp__/common.py
+@@ -336,6 +336,47 @@ def get_wheel_tag():
+     return str(tag)
+ 
+ 
++def retag_wheel(wheel_path):
++    """Give a recipe's platform wheel kpython's platform tag, renaming it.
++
++    Build backends name wheels for the platform they see: setuptools says
++    linux_x86_64, which a wheel index won't serve and which says nothing
++    about the glibc the wheel needs. Returns the wheel's new path."""
++    import packaging.tags
++    import packaging.utils
++    _, _, _, tags = packaging.utils.parse_wheel_filename(os.path.basename(wheel_path))
++    platform = get_wheel_tag().rsplit("-", 1)[1]
++    if any(tag.platform == "any" for tag in tags):
++        return wheel_path
++    new_tags = sorted({str(packaging.tags.Tag(tag.interpreter, tag.abi, platform)) for tag in tags})
++    if new_tags == sorted(str(tag) for tag in tags):
++        return wheel_path
++
++    stem = os.path.basename(wheel_path)[:-len(".whl")]
++    name_parts = stem.split("-")[:-3]
++    interpreters = ".".join(sorted({t.split("-")[0] for t in new_tags}))
++    abis = ".".join(sorted({t.split("-")[1] for t in new_tags}))
++    new_path = os.path.join(
++        os.path.dirname(wheel_path),
++        "-".join(name_parts + [interpreters, abis, platform]) + ".whl",
++    )
++
++    with WheelFile(wheel_path, "r") as wf_in, WheelFile(new_path, "w") as wf_out:
++        for zipinfo in wf_in.infolist():
++            # WheelFile writes a fresh RECORD
++            if zipinfo.filename.endswith("/RECORD"):
++                continue
++            data = wf_in.read(zipinfo.filename)
++            if zipinfo.filename == f"{wf_in.dist_info_path}/WHEEL":
++                lines = [line for line in data.decode("utf-8").splitlines()
++                         if not line.startswith("Tag:")]
++                lines += [f"Tag: {tag}" for tag in new_tags]
++                data = ("\n".join(lines) + "\n").encode("utf-8")
++            wf_out.writestr(zipinfo, data)
++    os.remove(wheel_path)
++    return new_path
++
++
+ def get_wheel_name(pkg, version):
+     import packaging.utils
+     return f"{packaging.utils.canonicalize_name(pkg).replace('-', '_')}-{version}-{get_wheel_tag()}.whl"
+diff --git a/Lib/__mp__/packaging.py b/Lib/__mp__/packaging.py
+index 4297641c202e35f300ddd5451cdf42190f38c3eb..b5915ddc9cd5c6efb3778e09c393b327915d60fb 100644
+--- a/Lib/__mp__/packaging.py
++++ b/Lib/__mp__/packaging.py
+@@ -244,6 +244,7 @@ def build_package(package_name, version, script_metadata, wheel_directory):
+         result = build_script_module.run(wheel_directory)
+ 
+         assert isinstance(result, str)
++        result = __mp__.retag_wheel(result)
+         __mp__.fix_wheel_metadata(result)
+     finally:
+         if build_script_module_name in sys.modules:
