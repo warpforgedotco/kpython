@@ -16,7 +16,7 @@ Co-authored-by: wtfyd-agent[bot] <328989958+wtfyd-agent[bot]@users.noreply.githu
  1 file changed, 4 insertions(+)
 
 diff --git a/Lib/__mp__/packaging.py b/Lib/__mp__/packaging.py
-index 132738b1f262c032ccef8ea4e48fb501cd88d328..e1015c61950ef275ff6ba071c6dd1a50d461c8f2 100644
+index 77e746221402549a79d1d1bc74e1b36854e77307..bc66794b274ac5b8a105e6950200f91097af37c6 100644
 --- a/Lib/__mp__/packaging.py
 +++ b/Lib/__mp__/packaging.py
 @@ -260,6 +260,10 @@ def build_package(package_name, version, script_metadata, wheel_directory):

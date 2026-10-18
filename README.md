@@ -147,7 +147,9 @@ The bundled pip (`Lib/pip.py`, 0006) uses MonolithPy's services:
 - Its default index is MonolithPy's mirror, `https://pip-mpy.ohrtech.net/main/`. It serves prebuilt static wheels for 3.14, for example numpy 2.5.3 with OpenBLAS, from a Backblaze bucket. It has no 3.15 wheels.
 - Per-package build recipes come from `warpforgedotco/MonolithPy-packages` at a fixed commit (0020), a fork of `Nuitka/MonolithPy-packages` with recipes for Linux and for 3.15. The build tools' recipes download prebuilt releases, so on 3.15, which the mirror has no tool wheels for, they don't compile anything.
 - In the 3.15 series pip also searches kpython's own index, `https://warpforgedotco.github.io/kpython-wheels/simple/` (0038), which holds wheels built here with those recipes. Its wheels are release assets of `warpforgedotco/kpython-wheels`, published with that repository's `scripts/publish.py`.
-- On Linux, the recipes cover numpy: meson, meson-python, cmake, ninja and OpenBLAS (with LAPACK from its C translation, so no Fortran). numpy is built without SVML, its AVX-512 math in assembly, which the static build doesn't carry. Packages without a recipe that build with meson-python fail, as stock meson-python rejects the `.a` extension suffix.
+- The fork's recipes cover numpy, scipy, pandas, scikit-learn, statsmodels, matplotlib, contourpy, pillow, kiwisolver, cffi, certifi and jedi on macOS and Linux, and pyyaml (with libyaml), multidict, frozenlist, propcache, yarl and aiohttp. On Mac 3.15, Linux 3.14 and Linux 3.15 the first twelve install from source together and pass their recipes' tests, and the interpreter still links only system libraries (libc and libm on Linux). The others pass on Mac 3.14; sqlalchemy needs no recipe.
+- On Linux numpy is built without SVML, its AVX-512 math in assembly, which the static build doesn't carry, and scikit-learn is built without OpenMP everywhere, as there is no static OpenMP runtime to link: its Cython loops run on one thread, while BLAS keeps its own. Packages without a recipe that build with meson-python fail, as stock meson-python rejects the `.a` extension suffix.
+- The aiohttp family build their C extensions only on CPython, by `sys.implementation.name`; their recipes accept `monolithpy` too, as installing them without a recipe gives pure Python.
 - The index's Linux wheels were built on Ubuntu 26.04 and are tagged `manylinux_2_43`, so pip installs them only where glibc is 2.43 or newer.
 - On Linux the relink runs LTO as one partition and takes several minutes once numpy is in.
 - If a relink fails, the install is undone (0024): the new packages are uninstalled, the versions they replaced come back, and the interpreter is unchanged.
@@ -162,7 +164,7 @@ python3.14 -m pip install --no-binary numpy \
     --extra-index-url https://pip-mpy.ohrtech.net/main/simple/ numpy==2.5.3
 ```
 
-The recipe patches the package for static linking, and its patch is written for particular versions: numpy 2.5.4's vendored meson rejects the 2.5.3 patch. The toolchain (clang 19, gcc 14, cmake) and libraries such as OpenBLAS still come from the mirror as prebuilt wheels, though meson used Xcode's clang for numpy.
+The recipe patches the package for static linking, and its patch is written for particular versions: numpy 2.5.3 and 2.5.4 have patches of their own, as 2.5.4's vendored meson rejects the 2.5.3 one. The toolchain (clang 19, gcc 14, cmake) and libraries such as OpenBLAS still come from the mirror as prebuilt wheels, though meson used Xcode's clang for numpy.
 
 numpy 2.5.3, prebuilt or built here, passes its own test suite apart from tests that compile extensions with meson, that read a compiled module's `__file__`, or that run `numpy-config` from `PATH`.
 
