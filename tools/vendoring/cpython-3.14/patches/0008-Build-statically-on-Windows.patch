@@ -698,7 +698,7 @@ index ee7421484b531229612cfa2320168fe950a24c33..a7898ff7a5328ef98d867a05c2ea3d48
    </ItemDefinitionGroup>
    <ItemGroup>
 diff --git a/PCbuild/_elementtree.vcxproj b/PCbuild/_elementtree.vcxproj
-index c102da85e9c516933acddcca8b866aa03ceb264d..5a529f03c0799e8eb5554da4aad1acd4f7e0ce7c 100644
+index cd8c1ff1731dfb15410f4664982f63e0d1879600..344937e4c8696ef4890ea6d1f41500fe19ac8342 100644
 --- a/PCbuild/_elementtree.vcxproj
 +++ b/PCbuild/_elementtree.vcxproj
 @@ -70,11 +70,12 @@
@@ -1288,7 +1288,7 @@ index 9ae0a0fc3a009db7c4376c442d45e53c6a8acedb..e32c7b07201d161717706d8798e6b2f5
    </ItemDefinitionGroup>
    <ItemGroup>
 diff --git a/PCbuild/_ssl.vcxproj b/PCbuild/_ssl.vcxproj
-index ce21f992ff8510e36be94101f10975cbfd492560..75cf55856b9ac99036badd7bb385ee61b36f2353 100644
+index 16595c782b3c25f34274b79c0b8489b6bde10e43..4343c1164a16faa364eea60c229e89529c26b736 100644
 --- a/PCbuild/_ssl.vcxproj
 +++ b/PCbuild/_ssl.vcxproj
 @@ -70,11 +70,12 @@
@@ -1323,7 +1323,7 @@ index ce21f992ff8510e36be94101f10975cbfd492560..75cf55856b9ac99036badd7bb385ee61
 +    </ClCompile>
    </ItemDefinitionGroup>
    <ItemGroup>
-     <ClCompile Include="..\Modules\_ssl.c" />
+     <ClInclude Include="..\Modules\_ssl\distrusted_spki.h" />
 diff --git a/PCbuild/_testbuffer.vcxproj b/PCbuild/_testbuffer.vcxproj
 index 4e721e8ce09f0c29fd5651adc09bcb5a26bc4358..e9a9d670cbd291f5b0a3f565d93a6de37964460d 100644
 --- a/PCbuild/_testbuffer.vcxproj
@@ -1972,7 +1972,7 @@ index 602357048867d682d07e06ce68817e6966cd173b..ad8ab65d6ea98b26a2c4a5b9173a4065
  
  :Kill
 diff --git a/PCbuild/find_python.bat b/PCbuild/find_python.bat
-index 4824e89de41d690bdfdaa2c6c53c9b081e4011e6..fa6b7bd96fa6c828f753e708c46d2c7802d2176c 100644
+index 8f813ea27aefdaa4a42e143147cf35f230d8a52c..4f55cf2bded0ec886f00fa830fc7426734267cd6 100644
 --- a/PCbuild/find_python.bat
 +++ b/PCbuild/find_python.bat
 @@ -53,7 +53,7 @@
@@ -2678,7 +2678,7 @@ index 88fd0225f5ea9443b6dcacc1617bbb86399d84d8..86697bcee52bf662f6347817ae40f1cb
  echo.Available flags:
  echo.  -h  Display this help message
 diff --git a/PCbuild/pyexpat.vcxproj b/PCbuild/pyexpat.vcxproj
-index 92ecac2f7a225527f85e00058a4290fb9c5059b6..2d561dfe82cf170e28520822b48c37a32b7f1184 100644
+index 57d565fa289fe7ef194b75cbb6e83b9a0918505e..e9779844cb46f9a2aead3fa5aa221e6b84da6c26 100644
 --- a/PCbuild/pyexpat.vcxproj
 +++ b/PCbuild/pyexpat.vcxproj
 @@ -70,11 +70,12 @@
@@ -2864,7 +2864,7 @@ index f10f6d5669e283c36336df9e1c230dfb8fa8afa3..00000000000000000000000000000000
 -</Project>
 \ No newline at end of file
 diff --git a/PCbuild/pyproject-clangcl.props b/PCbuild/pyproject-clangcl.props
-index 70a81ca7da306c374d18bd60f16ca528e9ab6419..01c7c81fe799f032d743f5335deca1f2aab137a7 100644
+index 14843f18823ca9bda3bf41eebf23a56da49098f5..b3e01b990977e5018103506804cc64b96d3abcb7 100644
 --- a/PCbuild/pyproject-clangcl.props
 +++ b/PCbuild/pyproject-clangcl.props
 @@ -49,7 +49,6 @@
@@ -2872,9 +2872,9 @@ index 70a81ca7da306c374d18bd60f16ca528e9ab6419..01c7c81fe799f032d743f5335deca1f2
        <AdditionalOptions Condition="'$(Platform)' == 'Win32'">-m32 %(AdditionalOptions)</AdditionalOptions>
        <AdditionalOptions Condition="'$(Platform)' == 'x64'">-m64 %(AdditionalOptions)</AdditionalOptions>
 -      <AdditionalOptions Condition="$(Configuration) != 'Debug'">-flto=thin %(AdditionalOptions)</AdditionalOptions>
+       <AdditionalOptions Condition="$(Configuration) == 'Debug'">%(AdditionalOptions) -Xclang -Og</AdditionalOptions>
        <AdditionalOptions Condition="$(SupportPGO) and $(Configuration) == 'PGInstrument'">-fprofile-instr-generate=$(_CLANG_PROFILE_PATH)$(TargetName)_%m.profraw %(AdditionalOptions)</AdditionalOptions>
        <AdditionalOptions Condition="$(SupportPGO) and $(Configuration) == 'PGUpdate'">-fprofile-instr-use=$(OutDir)instrumented\profdata.profdata -Wno-profile-instr-unprofiled %(AdditionalOptions)</AdditionalOptions>
-     </ClCompile>
 diff --git a/PCbuild/pyproject.props b/PCbuild/pyproject.props
 index 17d4773367047f2b335cb8613fe5a809db6b792e..799c0ab30c61c2e3f0d91d6db0e4f28238075d2a 100644
 --- a/PCbuild/pyproject.props
@@ -3211,7 +3211,7 @@ index 70dabaa3c8bc02723407242bf0f3e91ded0d38d7..8d440be88b7b0187e439a3cfcf760618
        <_PGORT Include="$(VCToolsInstallDir)bin\Hostx86\x86\pgort140.dll" Condition="$(Platform) == 'Win32'" />
        <_PGORT Include="$(VCToolsInstallDir)bin\Hostx64\x64\pgort140.dll" Condition="$(Platform) == 'x64'" />
 diff --git a/PCbuild/pythoncore.vcxproj b/PCbuild/pythoncore.vcxproj
-index 5099e44020ec5008dd9c471ee52b58d182d23e62..933461569495170bca4b86fb0b0f6a2e27961c87 100644
+index 43a26c05a2acdedbb9697145adbb22a0d1a92760..7fd067460a3bfb50df3ebb9c32da43afd7c8d018 100644
 --- a/PCbuild/pythoncore.vcxproj
 +++ b/PCbuild/pythoncore.vcxproj
 @@ -69,11 +69,12 @@
@@ -3271,7 +3271,7 @@ index 5099e44020ec5008dd9c471ee52b58d182d23e62..933461569495170bca4b86fb0b0f6a2e
      <ClInclude Include="..\Include\Python.h" />
      <ClInclude Include="..\Include\abstract.h" />
      <ClInclude Include="..\Include\audit.h" />
-@@ -375,6 +385,7 @@
+@@ -376,6 +386,7 @@
      <ClInclude Include="..\Include\refcount.h" />
      <ClInclude Include="..\Include\setobject.h" />
      <ClInclude Include="..\Include\sliceobject.h" />
@@ -3279,7 +3279,7 @@ index 5099e44020ec5008dd9c471ee52b58d182d23e62..933461569495170bca4b86fb0b0f6a2e
      <ClInclude Include="..\Include\structmember.h" />
      <ClInclude Include="..\Include\structseq.h" />
      <ClInclude Include="..\Include\sysmodule.h" />
-@@ -601,7 +612,6 @@
+@@ -602,7 +613,6 @@
      <ClCompile Include="..\Python\critical_section.c" />
      <ClCompile Include="..\Python\crossinterp.c" />
      <ClCompile Include="..\Python\dynamic_annotations.c" />
@@ -3287,7 +3287,7 @@ index 5099e44020ec5008dd9c471ee52b58d182d23e62..933461569495170bca4b86fb0b0f6a2e
      <ClCompile Include="..\Python\errors.c" />
      <ClCompile Include="..\Python\fileutils.c" />
      <ClCompile Include="..\Python\flowgraph.c" />
-@@ -674,13 +684,11 @@
+@@ -675,13 +685,11 @@
      <ClCompile Include="..\Python\traceback.c" />
      <ClCompile Include="..\Python\tracemalloc.c" />
      <ClCompile Include="..\Python\uniqueid.c" />
@@ -3302,7 +3302,7 @@ index 5099e44020ec5008dd9c471ee52b58d182d23e62..933461569495170bca4b86fb0b0f6a2e
    <ItemGroup>
      <ResourceCompile Include="..\PC\python_nt.rc" />
    </ItemGroup>
-@@ -719,18 +727,18 @@
+@@ -720,18 +728,18 @@
        </ClCompile>
      </ItemGroup>
    </Target>
@@ -3328,10 +3328,10 @@ index 5099e44020ec5008dd9c471ee52b58d182d23e62..933461569495170bca4b86fb0b0f6a2e
      <Delete Files="@(VCRuntimeDLL->'$(OutDir)%(Filename)%(Extension)')" />
    </Target>
 diff --git a/PCbuild/pythoncore.vcxproj.filters b/PCbuild/pythoncore.vcxproj.filters
-index 0e6d42cc959ba5643d240ebbbe2c041adbc1b4de..49086c2dc144f925e15e9727192a2f1971888e61 100644
+index 4e386fa878e042fba8a78be9aa7ecfc678294918..9200d31025e963bd3ef2a881c8cb0db5ddc947a4 100644
 --- a/PCbuild/pythoncore.vcxproj.filters
 +++ b/PCbuild/pythoncore.vcxproj.filters
-@@ -936,6 +936,20 @@
+@@ -939,6 +939,20 @@
      <ClInclude Include="..\Include\internal\pycore_structseq.h">
        <Filter>Include\internal</Filter>
      </ClInclude>
@@ -3352,7 +3352,7 @@ index 0e6d42cc959ba5643d240ebbbe2c041adbc1b4de..49086c2dc144f925e15e9727192a2f19
    </ItemGroup>
    <ItemGroup>
      <ClCompile Include="..\Modules\_abc.c">
-@@ -1304,9 +1318,6 @@
+@@ -1307,9 +1321,6 @@
      <ClCompile Include="..\PC\config.c">
        <Filter>PC</Filter>
      </ClCompile>
@@ -3362,7 +3362,7 @@ index 0e6d42cc959ba5643d240ebbbe2c041adbc1b4de..49086c2dc144f925e15e9727192a2f19
      <ClCompile Include="..\PC\msvcrtmodule.c">
        <Filter>PC</Filter>
      </ClCompile>
-@@ -1358,9 +1369,6 @@
+@@ -1361,9 +1372,6 @@
      <ClCompile Include="..\Python\dynamic_annotations.c">
        <Filter>Python</Filter>
      </ClCompile>
@@ -3372,7 +3372,7 @@ index 0e6d42cc959ba5643d240ebbbe2c041adbc1b4de..49086c2dc144f925e15e9727192a2f19
      <ClCompile Include="..\Python\errors.c">
        <Filter>Python</Filter>
      </ClCompile>
-@@ -1670,6 +1678,18 @@
+@@ -1673,6 +1681,18 @@
      <ClCompile Include="..\Modules\getbuildinfo.c">
        <Filter>Modules</Filter>
      </ClCompile>

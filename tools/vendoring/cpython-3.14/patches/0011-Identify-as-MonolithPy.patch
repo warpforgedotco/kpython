@@ -9425,12 +9425,12 @@ index 38570b74fa3e0204cbee99df4e702556d4f5dde0..2f52a40112f205249f2f419927d425b5
  
  /////////////////////////////////////////////////////////////////////////////
 diff --git a/README.rst b/README.rst
-index c22b7a3dbdb791b8ea105a0959fbb5ddf713f605..a6922b8cedf2521fc2aecfa219656353578ce983 100644
+index e4b212c4478ac809e9bafaf299da325602b8ea38..a6922b8cedf2521fc2aecfa219656353578ce983 100644
 --- a/README.rst
 +++ b/README.rst
 @@ -1,232 +1,204 @@
--This is Python version 3.14.8
--=============================
+-This is Python version 3.14.10
+-==============================
 +This is MonolithPy
 +=====================
  

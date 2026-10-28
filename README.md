@@ -7,7 +7,7 @@ release series. The patches started as
 
 This repository holds only:
 
-- `tools/vendoring/cpython-<series>/upstream.txt`: the CPython release tag a series' patches apply to, such as `v3.14.8`.
+- `tools/vendoring/cpython-<series>/upstream.txt`: the CPython release tag a series' patches apply to, such as `v3.14.10`.
 - `tools/vendoring/cpython-<series>/patches/*.patch`: that series' patches, applied in name order.
 - `scripts/vendor_cpython.py`: builds a series' patched tree into `build/<series>/cpython`, which is never committed.
 - `scripts/import_monolith.py`: started the 3.14 series from MonolithPy. It isn't needed to maintain the series.
@@ -67,7 +67,7 @@ Each series has the same patches, numbered the same way. 0001 to 0011 are Monoli
 
 They are split by file, not by hunk. A file that serves several topics belongs to the one it serves most, and that patch's message says what else the file carries. Only the whole series is meant to build; a prefix of it may not.
 
-They hold only MonolithPy's changes, carried to each release: in the 3.14 series they are MonolithPy `66fb6eff` moved to v3.14.8, and in the 3.15 series the same moved to v3.15.0. Moving to a release resolves conflicts inside them, so that each change does the same thing on the new release. Anything that does something MonolithPy doesn't, such as a bug fix, is a kpython patch instead.
+They hold only MonolithPy's changes, carried to each release: in the 3.14 series they are MonolithPy `66fb6eff` moved to v3.14.10, and in the 3.15 series the same moved to v3.15.0. Moving to a release resolves conflicts inside them, so that each change does the same thing on the new release. Anything that does something MonolithPy doesn't, such as a bug fix, is a kpython patch instead.
 
 On v3.14.6, 0001 to 0011 reproduce MonolithPy `66fb6eff` exactly, except for:
 
@@ -143,6 +143,19 @@ The 3.15 series started as a copy of the 3.14 series, merged onto v3.15.0. Decis
   - LLVM 21 is only fetched for JIT builds, which MonolithPy doesn't make.
   - `PC/layout/main.py` names `python315.lib` where MonolithPy named `python314.lib`.
 - **Tests (0010):** `test_posix.py` moved to `Lib/test/test_os/`.
+
+### Moving to v3.14.10
+
+Decisions made when moving from v3.14.8 to v3.14.10:
+
+- **Module lists (0003):** `Modules/Setup` keeps MonolithPy's static `_zstd` line; upstream's change to the commented-out one, which now lists all four `_zstd` sources, was already in it. `Modules/Setup.stdlib.in` stays MonolithPy's empty stub; upstream's new `_testlimitedcapi` sources (`type.c`, `build.c`) belong to a test module the static build disables.
+- **pip 26.2.2 (0007):** upstream's new pip, with MonolithPy's one-line `pyproject_hooks` change applied again and the wheel's `RECORD` updated to match. Every other entry of the wheel is upstream's, with its timestamps and compression; the same rewrite reproduces 3.14.8's modified pip 26.2.1 byte for byte. `_PIP_VERSION` in MonolithPy's `ensurepip/__init__.py` is 26.2.2.
+- **Windows (0008), untested:**
+  - `PCbuild/pyproject-clangcl.props` keeps MonolithPy's removal of `-flto=thin`, and takes upstream's new `-Xclang -Og` for Debug builds.
+  - Upstream's new `Modules/expat/xcs.c` merged into `pyexpat.vcxproj` and `_elementtree.vcxproj`, which both still compile the bundled expat, as before.
+  - Upstream changed no dependency versions: `PCbuild/*.props`, `get_externals.bat` and `Misc/externals.spdx.json` are as in v3.14.8, so nothing had to be set back.
+- **`.gitignore` (0009):** upstream's new `/do-not-commit/` entry comes before MonolithPy's block.
+- **`README.rst` (0011):** stays MonolithPy's; upstream changed only its version line.
 
 ## Installing packages
 
