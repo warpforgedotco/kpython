@@ -27,10 +27,10 @@ MonolithPy commits:
  create mode 100644 tests/python_smoke.py
 
 diff --git a/Lib/test/libregrtest/utils.py b/Lib/test/libregrtest/utils.py
-index 99e47cfabf2df9c993528dee6efd33db127fbe9a..0bb2bbca8f571ab33539874a4d80bd4082b29c91 100644
+index 830f5c744b9b7c53f5cf9b83de792b83f049a7cf..967801255cba52a0bf5e6ae92f4ec0d81e5099e0 100644
 --- a/Lib/test/libregrtest/utils.py
 +++ b/Lib/test/libregrtest/utils.py
-@@ -433,16 +433,18 @@ def get_temp_dir(tmp_dir: StrPath | None = None) -> StrPath:
+@@ -430,16 +430,18 @@ def get_temp_dir(tmp_dir: StrPath | None = None) -> StrPath:
                  tmp_dir = sysconfig.get_config_var('abs_builddir')
                  if tmp_dir is None:
                      tmp_dir = sysconfig.get_config_var('abs_srcdir')
@@ -81,7 +81,7 @@ index 46ce950433ddf64726630e2e6ef679d8eefab116..3efe2bb2efbb218904cd33d5bed8b167
  
  
 diff --git a/Lib/test/test_exceptions.py b/Lib/test/test_exceptions.py
-index 8569e03dcf0c9766aaef5d73e3b6b7420ae1b9a4..60bd0644e54089ceea43049376fa55c94dd24317 100644
+index c6e31b65809b1d1e1062b83dae6bf84076ccbfb6..c6b836027818f2d28c899a106fdcbd4b58742d07 100644
 --- a/Lib/test/test_exceptions.py
 +++ b/Lib/test/test_exceptions.py
 @@ -464,7 +464,7 @@ def test_WindowsError(self):

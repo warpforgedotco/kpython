@@ -56,13 +56,13 @@ MonolithPy commits:
  create mode 100644 test_getline.c
 
 diff --git a/.gitignore b/.gitignore
-index 5da335ecd3ae2b5b328ced7686c05608ffd4d271..8ac23bfbfcfc80ddc331e1569e82a60c1c0e6fe4 100644
+index 97d3274e9f25f2cefb9d20c12626455d9e668e5e..ee723e257bdbea69d7ff0c381870b084f36a43f1 100644
 --- a/.gitignore
 +++ b/.gitignore
-@@ -181,3 +181,10 @@ Python/frozen_modules/MANIFEST
- # People's custom https://docs.anthropic.com/en/docs/claude-code/memory configs.
- /.claude/
- CLAUDE.local.md
+@@ -184,3 +184,10 @@ CLAUDE.local.md
+ 
+ # Local scratch space for things we or our agents do in our worktrees.
+ /do-not-commit/
 +
 +# MonolithPy specifics here:
 +nuget-result*

@@ -30,7 +30,7 @@ Co-authored-by: wtfyd-agent[bot] <328989958+wtfyd-agent[bot]@users.noreply.githu
  7 files changed, 78 insertions(+), 12 deletions(-)
 
 diff --git a/Include/cpython/import.h b/Include/cpython/import.h
-index 149a20af8b9cbb2103de05d70414fcfbfa17631c..ae1ba9954310784b33509312ccbfd429d1849971 100644
+index d326d6b119f9003df2323f72dad3ef300d2cf882..0207ea978f402cef513fbf14b210169b5ccb08b5 100644
 --- a/Include/cpython/import.h
 +++ b/Include/cpython/import.h
 @@ -10,6 +10,13 @@ struct _inittab {
@@ -190,10 +190,10 @@ index 1029591336da550a3925eff16b1d4fb0f12d49bf..b49135db7c852b09c915dd601a470582
              + '", '
              + module_initfunc_name
 diff --git a/Python/import.c b/Python/import.c
-index b9290eba29d864401899b74b239ce5bb7ffbdb47..3db1d1fe3d16ed3022a469fcdbf05df6a7ccbce1 100644
+index d1a737d0b36dc4e822b78a9d4e01751120329a79..20d237514ccd74d98946e5e0770e90f6f69ab825 100644
 --- a/Python/import.c
 +++ b/Python/import.c
-@@ -2487,6 +2487,24 @@ is_builtin(PyObject *name)
+@@ -2490,6 +2490,24 @@ is_builtin(PyObject *name)
      return 0;
  }
  
@@ -218,7 +218,7 @@ index b9290eba29d864401899b74b239ce5bb7ffbdb47..3db1d1fe3d16ed3022a469fcdbf05df6
  static struct _inittab*
  lookup_inittab_entry(const struct _Py_ext_module_loader_info* info)
  {
-@@ -2556,6 +2574,12 @@ create_builtin(
+@@ -2572,6 +2590,12 @@ create_builtin(
          goto finally;
      }
  
@@ -231,7 +231,7 @@ index b9290eba29d864401899b74b239ce5bb7ffbdb47..3db1d1fe3d16ed3022a469fcdbf05df6
  
  #ifdef Py_GIL_DISABLED
      // This call (and the corresponding call to _PyImport_CheckGILForModule())
-@@ -2664,6 +2688,19 @@ PyImport_ExtendInittab(struct _inittab *newtab)
+@@ -2680,6 +2704,19 @@ PyImport_ExtendInittab(struct _inittab *newtab)
  
  /* Shorthand to add a single entry given a name and a function */
  

@@ -67,7 +67,7 @@ Each series has the same patches, numbered the same way. 0001 to 0011 are Monoli
 
 They are split by file, not by hunk. A file that serves several topics belongs to the one it serves most, and that patch's message says what else the file carries. Only the whole series is meant to build; a prefix of it may not.
 
-They hold only MonolithPy's changes, carried to each release: in the 3.14 series they are MonolithPy `66fb6eff` moved to v3.14.10, and in the 3.15 series the same moved to v3.15.0. Moving to a release resolves conflicts inside them, so that each change does the same thing on the new release. Anything that does something MonolithPy doesn't, such as a bug fix, is a kpython patch instead.
+They hold only MonolithPy's changes, carried to each release: in the 3.14 series they are MonolithPy `66fb6eff` moved to v3.14.10, and in the 3.15 series the same moved to v3.15.2. Moving to a release resolves conflicts inside them, so that each change does the same thing on the new release. Anything that does something MonolithPy doesn't, such as a bug fix, is a kpython patch instead.
 
 On v3.14.6, 0001 to 0011 reproduce MonolithPy `66fb6eff` exactly, except for:
 
@@ -156,6 +156,17 @@ Decisions made when moving from v3.14.8 to v3.14.10:
   - Upstream changed no dependency versions: `PCbuild/*.props`, `get_externals.bat` and `Misc/externals.spdx.json` are as in v3.14.8, so nothing had to be set back.
 - **`.gitignore` (0009):** upstream's new `/do-not-commit/` entry comes before MonolithPy's block.
 - **`README.rst` (0011):** stays MonolithPy's; upstream changed only its version line.
+
+### Moving to v3.15.2
+
+Decisions made when moving from v3.15.0 to v3.15.2. Upstream's changes to the files MonolithPy's patches touch were the same as in v3.14.10, and so were the resolutions, apart from `ctypes`:
+
+- **`ctypes.pythonapi` (0003):** stays `None`, as MonolithPy has it: a static interpreter has no libpython to load. Upstream now catches `OSError` from `PyDLL(None)` and sets `None` itself; MonolithPy's commented-out copy of upstream's code is updated to match it.
+- **Module lists (0003):** as in v3.14.10. `Modules/Setup` already listed all four `_zstd` sources, and `Modules/Setup.stdlib.in` stays the empty stub; `_testlimitedcapi`'s new sources are for a disabled test module.
+- **pip 26.2.2 (0007):** v3.15.2 bundles the same pip wheel as v3.14.10, so the modified wheel is identical to the 3.14 series' one.
+- **Windows (0008), untested:** `pyproject-clangcl.props` is resolved as in v3.14.10. Upstream changed no dependency versions, so nothing had to be set back.
+- **`.gitignore` (0009) and `README.rst` (0011):** as in v3.14.10.
+- **Merged without a conflict:** upstream's import changes in `Python/import.c` (a submodule's package context for an explicit init function, and lazy-import fixes) and `Lib/importlib/_bootstrap.py` (parent packages are resolved before a submodule's lock is taken) sit next to MonolithPy's and kpython's changes there (0003, 0042) and needed nothing.
 
 ## Installing packages
 

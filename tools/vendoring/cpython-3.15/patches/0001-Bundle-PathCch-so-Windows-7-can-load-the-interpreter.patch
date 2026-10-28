@@ -69,7 +69,7 @@ index 0000000000000000000000000000000000000000..aa3c92096ac9c05c5698a5e8ac18aa20
 +HRESULT DLLAPI PathCchStripToRoot(WCHAR *path, SIZE_T size);
 +BOOL DLLAPI PathIsUNCEx(const WCHAR *path, const WCHAR **server);
 diff --git a/Modules/getpath.c b/Modules/getpath.c
-index 1e75993480ae363b99bb0f7b3e41866c237f647e..a8c9dee76df34cb4db308213541a0baab1439e06 100644
+index 22fd4253251134180431269dd928ff41357b0506..eca2b6177de8f6860d2a20f9a2fea6866f699ed1 100644
 --- a/Modules/getpath.c
 +++ b/Modules/getpath.c
 @@ -13,7 +13,8 @@
@@ -83,10 +83,10 @@ index 1e75993480ae363b99bb0f7b3e41866c237f647e..a8c9dee76df34cb4db308213541a0baa
  
  #ifdef __APPLE__
 diff --git a/Modules/posixmodule.c b/Modules/posixmodule.c
-index 0b42b059541d351423bb604586058363f7d0f35f..1c3d853b2c9161a87cda2b79f00e3ad377e6d962 100644
+index 7cddbe752ff82190f1ebfb14beb0c1e4890346c3..9b78e4ccd19c7caff40f42c3e2c8f8ff73c5e8bb 100644
 --- a/Modules/posixmodule.c
 +++ b/Modules/posixmodule.c
-@@ -213,7 +213,8 @@
+@@ -215,7 +215,8 @@
  #ifdef MS_WINDOWS
  #  include <windows.h>
  #  if !defined(MS_WINDOWS_GAMES) || defined(MS_WINDOWS_DESKTOP)
@@ -111,7 +111,7 @@ index 4dd18c8eb5462e91107a517b4c4fe39749219e7c..dcdec1786ce8fe6c747416e4c23669aa
  #include <io.h>
  #include <shlobj.h>
 diff --git a/Python/fileutils.c b/Python/fileutils.c
-index 0c1766b88045002d25cbf207006f118739c55a1b..36838d8acec248314f7cb48fd55c81d2b47949b1 100644
+index 324d672fcbfeb2db1faec799368c47171363f472..e21dadeeae99145ba959f8ba0bbb81ed6317bfc6 100644
 --- a/Python/fileutils.c
 +++ b/Python/fileutils.c
 @@ -18,7 +18,8 @@

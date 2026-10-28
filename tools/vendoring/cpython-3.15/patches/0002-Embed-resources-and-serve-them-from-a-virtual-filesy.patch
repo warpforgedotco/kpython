@@ -6700,7 +6700,7 @@ index 0000000000000000000000000000000000000000..978cb1ca227efc2ff23b26ed6c419812
 +    out_lib_path = os.path.abspath(sys.argv[2])
 +    main()
 diff --git a/Lib/zipfile/__init__.py b/Lib/zipfile/__init__.py
-index 552ab17bd67c6105118a98c213dae41e9da06f1e..a64bcfaf5920d76d02cefbf8cec0145a7607a8b1 100644
+index 7d9522013db7ac2bfd661cafc4f845535326cc97..d95d5a24567df05d25f581de7c9ce7886a7729e7 100644
 --- a/Lib/zipfile/__init__.py
 +++ b/Lib/zipfile/__init__.py
 @@ -1715,6 +1715,144 @@ def read(self, name, pwd=None):
