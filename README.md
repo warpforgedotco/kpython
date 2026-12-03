@@ -199,3 +199,13 @@ numpy 2.5.3, prebuilt or built here, passes its own test suite apart from tests 
 ## Licenses
 
 CPython is under the PSF License. `Lib/__mp__/tools/pyobjtools` is under MPL-2.0 (its `LICENSE` is in patch 0006). The patches keep their MonolithPy authors.
+
+## License
+
+The parts of kpython are under different licenses, set out in [LICENSE.md](LICENSE.md):
+
+- kpython's own patches (0012 onward) are under the PSF License 2.0, the terms of the code they change, so a built interpreter can be used as CPython can.
+- MonolithPy's patches (0001 to 0011) stay under MonolithPy's license, which is CPython's.
+- The tooling and everything else here is under AGPL-3.0-only, with evaluation licenses, commercial licenses and philanthropy waivers available separately from Warp Forge Inc. See [docs/license](docs/license/README.md).
+
+Contact: licensing@warpforge.co
